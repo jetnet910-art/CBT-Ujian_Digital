@@ -2281,15 +2281,11 @@
     }
 
     /* ================= KONFIGURASI SUPABASE (WAJIB DIISI SEBELUM UPLOAD KE GITHUB) ================= */
-    const SUPABASE_CONFIG = (function(){
-      let c = { url: 'https://hzinxsbuknilzljvvhyj.supabase.co', anonKey: 'sb_publishable_wTYEUzFz-SXIvR5ED6LT-A_N0_Ubqzt' };
-      if (!c.url || !c.anonKey) {
-        c.url = (prompt('Project URL Supabase baru (https://xxxx.supabase.co):') || '').trim();
-        c.anonKey = (prompt('Anon / Publishable key Supabase baru:') || '').trim();
-        if (c.url && c.anonKey) localStorage.setItem('CBT_SB_CFG', JSON.stringify(c));
-      }
-      c.bucket = 'cbt-assets'; return c;
-    })();
+    const SUPABASE_CONFIG = {
+      url: 'https://hzinxsbuknilzljvvhyj.supabase.co',      // Ganti dengan Project URL Supabase Anda
+      anonKey: 'sb_publishable_wTYEUzFz-SXIvR5ED6LT-A_N0_Ubqzt',       // Ganti dengan anon public key Supabase Anda
+      bucket: 'cbt-assets'
+    };
 
     function getSupabaseConfig() {
       const url = (SUPABASE_CONFIG.url || '').replace(/\/+$/, '');
@@ -2711,6 +2707,52 @@
       const cardUrlEl = document.getElementById('printCardExamUrl');
       if (cardUrlEl && !cardUrlEl.value) cardUrlEl.value = s.EXAM_PORTAL_URL || '';
     }
+
+
+    /* ===== BACKUP, RESTORE, IMPOR MAPEL (Tahap 1) ===== */
+    async function doBackupAll() {
+      const res = await callBackend('backupAll', [STATE.token], 'Membuat backup...');
+      if (!res.success) return showToast(res.message, 'error');
+      const blob = new Blob([JSON.stringify(res.data)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'backup_cbt_' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+    }
+    function doRestoreAll() {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json';
+      inp.onchange = async () => {
+        if (!inp.files[0] || !confirm('Restore akan MENGGANTI seluruh data master saat ini. Lanjutkan?')) return;
+        try {
+          const data = JSON.parse(await inp.files[0].text());
+          const res = await callBackend('restoreAll', [STATE.token, data], 'Memulihkan data...');
+          showToast(res.message, res.success ? 'success' : 'error');
+          if (res.success) refreshTeacherData();
+        } catch (e) { showToast('File backup tidak valid.', 'error'); }
+      };
+      inp.click();
+    }
+    function doImportSubjects() {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv';
+      inp.onchange = async () => {
+        if (!inp.files[0]) return;
+        const wb = XLSX.read(new Uint8Array(await inp.files[0].arrayBuffer()), { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        const res = await callBackend('importSubjectsBatch', [STATE.token, rows], 'Mengimpor mapel (kolom: Kode, Nama)...');
+        showToast(res.message, res.success ? 'success' : 'error');
+        if (res.success) refreshTeacherData();
+      };
+      inp.click();
+    }
+    const _origRoute = routeByRole;
+    routeByRole = function () {
+      _origRoute();
+      if (STATE.session && STATE.session.Role === 'GURU' && STATE.session.IsAdmin !== false && !document.getElementById('btnBackupBar')) {
+        const bar = document.createElement('span'); bar.id = 'btnBackupBar'; bar.style.cssText = 'margin-left:12px;display:inline-flex;gap:6px';
+        bar.innerHTML = '<button class="btn btn-outline btn-sm" onclick="doBackupAll()"><i class="fa-solid fa-download"></i> Backup</button>' +
+          '<button class="btn btn-outline btn-sm" onclick="doRestoreAll()"><i class="fa-solid fa-upload"></i> Restore</button>' +
+          '<button class="btn btn-outline btn-sm" onclick="doImportSubjects()"><i class="fa-solid fa-book"></i> Impor Mapel</button>';
+        document.getElementById('topbarTeacherName').parentNode.appendChild(bar);
+      }
+    };
 
     /* ================= LOGIN & LOGOUT ================= */
     async function handleLoginSubmit(e) {
@@ -3330,6 +3372,10 @@
             <label>Password ${studentId ? '(Kosongkan jika tetap)' : '(Default = NIS jika kosong)'}</label>
             <input type="password" id="mdlStdPass" class="form-control" placeholder="${studentId ? 'Kosongkan jika tidak diubah' : 'Default sama dengan NIS'}">
           </div>
+          <div class="form-group">
+            <label>Agama</label>
+            <select id="mdlStdAgama" class="form-control">${['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu'].map(a=>`<option ${s.Agama===a?'selected':''}>${a}</option>`).join('')}</select>
+          </div>
         </div>
       `;
       const footer = `
@@ -3347,7 +3393,8 @@
         FullName: document.getElementById('mdlStdName').value.trim(),
         ClassID: document.getElementById('mdlStdClass').value,
         Username: document.getElementById('mdlStdUser').value.trim(),
-        Password: document.getElementById('mdlStdPass').value.trim()
+        Password: document.getElementById('mdlStdPass').value.trim(),
+        Agama: document.getElementById('mdlStdAgama').value
       };
       const res = await callBackend('saveStudent', [STATE.token, payload], 'Menyimpan data siswa...');
       if (res.success) {
@@ -3370,9 +3417,9 @@
 
     function downloadStudentExcelTemplate() {
       const sampleData = [
-        { NIS: '2026001', NISN: '0091234561', Nama: 'Ahmad Fauzan', Kelas: 'VII-A', Username: '2026001', Password: '2026001' },
-        { NIS: '2026002', NISN: '0091234562', Nama: 'Siti Rahmawati', Kelas: 'VII-A', Username: '2026002', Password: '2026002' },
-        { NIS: '2026003', NISN: '0091234563', Nama: 'Budi Santoso', Kelas: 'VII-B', Username: '2026003', Password: '2026003' }
+        { NIS: '2026001', NISN: '0091234561', Nama: 'Ahmad Fauzan', Kelas: 'X TKJ 1', Jurusan: 'Teknik Komputer dan Jaringan', Agama: 'Islam', Username: '2026001', Password: '2026001' },
+        { NIS: '2026002', NISN: '0091234562', Nama: 'Siti Rahmawati', Kelas: 'X TKJ 1', Jurusan: 'Teknik Komputer dan Jaringan', Agama: 'Kristen', Username: '2026002', Password: '2026002' },
+        { NIS: '2026003', NISN: '0091234563', Nama: 'Budi Santoso', Kelas: 'XI AKL 1', Jurusan: 'Akuntansi', Agama: 'Hindu', Username: '2026003', Password: '2026003' }
       ];
       const ws = XLSX.utils.json_to_sheet(sampleData);
       const wb = XLSX.utils.book_new();
@@ -6967,189 +7014,5 @@
     }
 
   </script>
-<!-- ===== MODUL TAMPILAN & FUNGSI ASESMEN 2026 (frontend saja, backend cbt_api tidak diubah) ===== -->
-<style>
-  .tka-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-6px 0 16px;padding:8px 10px;background:var(--bg-body);border-radius:10px;font-size:12.5px}
-  .tka-toolbar button{border:1px solid var(--border);background:#fff;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer}
-  .tka-toolbar button.on{background:var(--primary);color:#fff;border-color:var(--primary)}
-  .tka-sum{margin-left:auto;display:flex;gap:10px;font-weight:700}
-  .tka-sum span{padding:3px 8px;border-radius:6px}
-  .tka-split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
-  .tka-stimulus{background:#f8fafc;border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:10px;padding:16px;max-height:65vh;overflow:auto;white-space:pre-line;line-height:1.75}
-  .tka-stimulus h4{font-size:12px;letter-spacing:.06em;color:var(--primary);margin-bottom:8px}
-  @media (max-width:900px){.tka-split{grid-template-columns:1fr}.tka-stimulus{max-height:none}}
-  body.tka-fs-1 #examRunnerView .question-stage{font-size:17px}
-  body.tka-fs-1 #runnerQuestionText{font-size:17.5px!important}
-  body.tka-fs-2 #examRunnerView .question-stage{font-size:19px}
-  body.tka-fs-2 #runnerQuestionText{font-size:20px!important}
-  body.tka-contrast #examRunnerView .question-stage{background:#000;color:#fff}
-  body.tka-contrast #examRunnerView .tka-stimulus{background:#111;color:#fff}
-</style>
-<script>
-(function(){
-  const TYPE_2026 = {
-    PG:'PILIHAN GANDA',
-    PGK:'PILIHAN GANDA KOMPLEKS (pilih lebih dari satu)',
-    BENAR_SALAH:'PILIHAN GANDA KOMPLEKS KATEGORI (Benar/Salah tiap pernyataan)',
-    MENJODOHKAN:'MENJODOHKAN',
-    ESSAY:'URAIAN'
-  };
-  const store = (k,v)=>{try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){}};
-  let fs = +(store('TKA_FS')||0), contrast = store('TKA_HC')==='1';
-  function applyPrefs(){
-    document.body.classList.remove('tka-fs-1','tka-fs-2');
-    if(fs) document.body.classList.add('tka-fs-'+fs);
-    document.body.classList.toggle('tka-contrast', contrast);
-    document.querySelectorAll('[data-tka-fs]').forEach(b=>b.classList.toggle('on', +b.dataset.tkaFs===fs));
-    const hc=document.getElementById('tkaHc'); if(hc) hc.classList.toggle('on',contrast);
-  }
-  function ensureToolbar(){
-    if(document.getElementById('tkaToolbar')) return;
-    const stage=document.querySelector('#examRunnerView .question-stage'); if(!stage) return;
-    const bar=document.createElement('div'); bar.id='tkaToolbar'; bar.className='tka-toolbar';
-    bar.innerHTML='Ukuran huruf: <button data-tka-fs="0">A</button><button data-tka-fs="1">A+</button><button data-tka-fs="2">A++</button>'+
-      '<button id="tkaHc" title="Kontras tinggi"><i class="fa-solid fa-circle-half-stroke"></i></button>'+
-      '<div class="tka-sum"><span id="tkaS1" style="background:var(--success-light);color:var(--success)">0</span><span id="tkaS2" style="background:var(--warning-light);color:var(--warning)">0</span><span id="tkaS3" style="background:var(--danger-light);color:var(--danger)">0</span></div>';
-    stage.insertBefore(bar, stage.children[1]);
-    bar.addEventListener('click',e=>{
-      const b=e.target.closest('button'); if(!b) return;
-      if(b.dataset.tkaFs!==undefined){fs=+b.dataset.tkaFs;store('TKA_FS',fs);} else {contrast=!contrast;store('TKA_HC',contrast?'1':'0');}
-      applyPrefs();
-    });
-    applyPrefs();
-  }
-  function counts(){
-    const r=STATE.examRunner||{}, qs=r.questions||[]; let a=0,d=0,e=0;
-    qs.forEach(q=>{const s=(r.answers||{})[q.QuestionID]; const f=s&&isAnswerFilled(s.answer);
-      if(s&&s.isDoubt) d++; if(f) a++; else e++;});
-    return {a,d,e};
-  }
-  function updateSummary(){
-    const c=counts(), s=(id,t)=>{const el=document.getElementById(id); if(el) el.textContent=t;};
-    s('tkaS1','Dijawab '+c.a); s('tkaS2','Ragu '+c.d); s('tkaS3','Kosong '+c.e);
-  }
-  // Stimulus bersama: tulis [STIMULUS] teks/gambar bacaan [/STIMULUS] di awal teks soal
-  function splitStimulus(){
-    const box=document.getElementById('runnerQuestionText'); if(!box) return;
-    const html=box.innerHTML, m=html.match(/\[STIMULUS\]([\s\S]*?)\[\/STIMULUS\]/i);
-    const wrap=document.getElementById('tkaSplit');
-    if(!m){ if(wrap){ wrap.parentNode.insertBefore(box,wrap); wrap.parentNode.insertBefore(document.getElementById('runnerAnswerOptionsArea'),wrap); wrap.remove(); } return; }
-    box.innerHTML=html.replace(m[0],'').replace(/^(\s|<br\s*\/?>)+/i,'');
-    let w=wrap;
-    if(!w){
-      w=document.createElement('div'); w.id='tkaSplit'; w.className='tka-split';
-      w.innerHTML='<div class="tka-stimulus" id="tkaStim"></div><div id="tkaQCol"></div>';
-      box.parentNode.insertBefore(w,box);
-      const col=w.querySelector('#tkaQCol');
-      col.appendChild(box); col.appendChild(document.getElementById('runnerQuestionImageBox')); col.appendChild(document.getElementById('runnerAnswerOptionsArea'));
-    }
-    document.getElementById('tkaStim').innerHTML='<h4>STIMULUS / BACAAN</h4>'+m[1];
-    document.getElementById('tkaStim').scrollTop=0;
-  }
-  const wrap=(name,after)=>{const o=window[name]; if(typeof o!=='function') return; window[name]=function(){const r=o.apply(this,arguments); try{after.apply(this,arguments);}catch(e){console.warn(e);} return r;};};
-  wrap('renderCurrentExamQuestion',function(){
-    ensureToolbar(); splitStimulus(); updateSummary();
-    const q=STATE.examRunner.questions[STATE.examRunner.currentIndex], b=document.getElementById('runnerQTypeBadge');
-    if(q&&b&&TYPE_2026[q.QuestionType]) b.textContent=TYPE_2026[q.QuestionType];
-    if(typeof renderMathJax==='function') renderMathJax();
-  });
-  wrap('renderExamNavGrid',updateSummary);
-  wrap('handleToggleDoubtCurrentQuestion',updateSummary);
-  wrap('triggerAutoSaveAnswer',updateSummary);
-  // Konfirmasi ringkas sebelum mengumpulkan
-  const oFinish=window.confirmFinishExam;
-  if(typeof oFinish==='function') window.confirmFinishExam=function(){
-    const c=counts();
-    if((c.e||c.d) && !confirm(`Masih ada ${c.e} soal kosong dan ${c.d} soal ragu-ragu.\nTetap lanjut ke proses pengumpulan?`)) return;
-    return oFinish.apply(this,arguments);
-  };
-  // Navigasi keyboard ← → (tidak aktif saat mengetik)
-  document.addEventListener('keydown',e=>{
-    const v=document.getElementById('examRunnerView'); if(!v||v.classList.contains('hidden')) return;
-    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable) return;
-    if(e.key==='ArrowRight'){e.preventDefault();navigateExamQuestion(1);}
-    if(e.key==='ArrowLeft'){e.preventDefault();navigateExamQuestion(-1);}
-  });
-  // Tombol sisip stimulus di editor soal guru
-  wrap('openQuestionModal',function(){
-    const ta=document.getElementById('mdlQText'); if(!ta||document.getElementById('tkaStimBtn')) return;
-    const b=document.createElement('button'); b.type='button'; b.id='tkaStimBtn'; b.className='btn btn-outline btn-sm'; b.style.margin='0 0 6px';
-    b.innerHTML='<i class="fa-solid fa-book-open"></i> Sisipkan Stimulus (teks bacaan bersama)';
-    b.onclick=()=>insertQuestionHtml('[STIMULUS]\nTulis teks bacaan / data / grafik di sini.\n[/STIMULUS]\n');
-    ta.parentNode.insertBefore(b,ta);
-  });
-})();
-</script>
-
-
-<script>
-/* ===== FITUR LANJUTAN (admin/guru): import, selesai paksa, backup/restore, hapus riwayat ===== */
-(function(){
-  const api=(a,args)=>callBackend(a,[STATE.token,...args],'Memproses...');
-  const xl=(cb)=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{const w=XLSX.read(new Uint8Array(e.target.result),{type:'array'});cb(XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]]));};r.readAsArrayBuffer(f);};i.click();};
-  const norm=rows=>rows.map(o=>{const n={};for(const k in o)n[k.toString().trim().toLowerCase()]=o[k];return n;});
-  const act={
-    siswa:()=>xl(async r=>{const x=await api('importStudentsBatch',[norm(r)]);showToast(x.message||'Gagal',x.success?'success':'error');}),
-    mapel:()=>xl(async r=>{const x=await api('importSubjectsBatch',[norm(r)]);showToast(x.message||'Gagal',x.success?'success':'error');}),
-    paksaMassal:async()=>{const id=prompt('ID sesi ujian untuk diselesaikan paksa (massal):');if(!id||!confirm('Selesaikan paksa SEMUA peserta sesi '+id+'?'))return;const x=await api('forceFinish',[null,id]);showToast(x.message,'success');},
-    paksaSatu:async()=>{const id=prompt('ID attempt siswa (pisahkan koma bila lebih dari satu):');if(!id)return;const x=await api('forceFinish',[id.split(',').map(s=>s.trim()),null]);showToast(x.message,'success');},
-    hapusRiwayat:async()=>{const id=prompt('ID sesi (kosongkan = SEMUA riwayat):');if(!confirm('Hapus riwayat ujian? Tidak bisa dibatalkan.'))return;const x=await api('clearExamHistory',[id||null]);showToast(x.message,'success');},
-    backup:async()=>{const x=await api('backupAll',[]);if(!x.success)return showToast('Gagal backup','error');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(x.data)],{type:'application/json'}));a.download='backup_cbt_'+new Date().toISOString().slice(0,10)+'.json';a.click();},
-    restore:()=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=()=>{const r=new FileReader();r.onload=async e=>{if(!confirm('Restore akan MENGGANTI semua data. Lanjut?'))return;const x=await api('restoreAll',[JSON.parse(e.target.result)]);showToast(x.message||'Gagal','success');};r.readAsText(i.files[0]);};i.click();}
-  };
-
-  /* ---- Sesi ujian (5,11,12) & Ruang + denah + pengawas (6,7) ---- */
-  const modal=(t,body)=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9500;display:flex;align-items:center;justify-content:center;padding:14px';
-    d.innerHTML=`<div style="background:#fff;border-radius:14px;max-width:760px;width:100%;max-height:90vh;overflow:auto;padding:20px"><div style="display:flex;justify-content:space-between;margin-bottom:12px"><b style="font-size:16px">${t}</b><button data-x style="border:0;background:none;font-size:20px;cursor:pointer">&times;</button></div>${body}</div>`;
-    d.onclick=e=>{if(e.target===d||e.target.dataset.x!==undefined)d.remove();};document.body.append(d);return d;};
-  const chk=(name,arr)=>arr.map(v=>`<label style="display:inline-block;margin:3px 10px 3px 0;font-size:13px"><input type="checkbox" name="${name}" value="${v[0]}"> ${v[1]}</label>`).join('');
-  const val=(d,n)=>[...d.querySelectorAll(`[name=${n}]:checked`)].map(i=>i.value);
-  const inp='style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;margin:3px 0 8px"';
-  act.sesi=async()=>{
-    const [U,S,E]=await Promise.all([api('list',['users']),api('list',['subjects']),api('list',['exam_sessions'])]);
-    const siswa=U.rows.filter(u=>u.role==='siswa'),kelas=[...new Set(siswa.map(u=>u.kelas).filter(Boolean))].sort();
-    const d=modal('Sesi Ujian',`<div id="sl">${E.rows.map(e=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)"><span style="flex:1">#${e.id} <b>${e.name}</b> (${e.mode}) ${e.active?'🟢 aktif':'⚪ nonaktif'}</span><button data-t="${e.id}" data-a="${!e.active}">${e.active?'Nonaktifkan':'Aktifkan'}</button></div>`).join('')||'<i>Belum ada sesi</i>'}</div><hr style="margin:12px 0">
-    <b>Buat Sesi Baru</b><input name="nm" placeholder="Nama sesi, mis. Sesi 1 - ASTS" ${inp}>
-    <select name="sb" ${inp}>${S.rows.map(s=>`<option value="${s.id}">${s.name}${s.agama?' ('+s.agama+')':''}</option>`).join('')}</select>
-    <select name="md" ${inp}><option value="sesi">Mode SESI: waktu habis saat sesi berakhir</option><option value="durasi">Mode DURASI: menit dihitung dari jam login</option></select>
-    Mulai <input type="datetime-local" name="st" ${inp}>Selesai (mode sesi) <input type="datetime-local" name="en" ${inp}>Durasi menit (mode durasi) <input type="number" name="du" value="90" ${inp}>
-    <b>Kelas yang boleh ikut</b> (kosong = semua)<div>${chk('kl',kelas.map(k=>[k,k]))}</div><b>Siswa tertentu</b> (opsional)<div style="max-height:130px;overflow:auto;border:1px solid var(--border);padding:6px;margin-bottom:8px">${chk('sw',siswa.map(u=>[u.id,`${u.full_name} (${u.kelas||'-'})`]))}</div>
-    <button class="btn btn-primary" data-save>Simpan Sesi</button>`);
-    d.addEventListener('click',async e=>{const q=n=>d.querySelector(`[name=${n}]`).value;
-      if(e.target.dataset.t){await api('toggleExamSession',[e.target.dataset.t,e.target.dataset.a]);d.remove();act.sesi();}
-      if(e.target.dataset.save!==undefined){if(!q('nm'))return showToast('Nama sesi wajib diisi','error');
-        const iso=v=>v?new Date(v).toISOString():null;
-        const x=await api('saveExamSession',[{name:q('nm'),subject_id:q('sb'),mode:q('md'),start_at:iso(q('st')),end_at:iso(q('en')),duration_min:+q('du'),allowed_kelas:val(d,'kl'),allowed_user_ids:val(d,'sw')}]);
-        showToast(x.success?'Sesi disimpan':'Gagal',x.success?'success':'error');d.remove();}});};
-  act.ruang=async()=>{
-    const [U,R]=await Promise.all([api('list',['users']),api('list',['rooms'])]);
-    const kelas=[...new Set(U.rows.filter(u=>u.role==='siswa').map(u=>u.kelas).filter(Boolean))].sort(),guru=U.rows.filter(u=>u.role==='guru');
-    const d=modal('Ruang Ujian & Denah',`<div>${R.rows.map(r=>`<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)"><span style="flex:1"><b>${r.name}</b> (${r.cols}×${r.rows})</span><button data-v="${r.id}">Denah</button><button data-del="${r.id}">Hapus</button></div>`).join('')||'<i>Belum ada ruang</i>'}</div><div id="denah"></div><hr style="margin:12px 0">
-    <b>Buat Ruang (tarik siswa lintas kelas)</b><input name="nm" placeholder="Nama ruang, mis. Ruang 01" ${inp}>
-    Kolom <input type="number" name="co" value="5" ${inp}>Baris <input type="number" name="ro" value="6" ${inp}>
-    <b>Kelas yang ditarik</b> (kosong = semua kelas)<div>${chk('kl',kelas.map(k=>[k,k]))}</div>
-    <label><input type="checkbox" name="ac" checked> Acak tempat duduk</label><br><b>Pengawas (dari data guru)</b><div>${chk('pg',guru.map(g=>[g.id,g.full_name]))||'<i>Belum ada guru</i>'}</div>
-    <button class="btn btn-primary" data-save style="margin-top:8px">Buat Ruang</button>`);
-    d.addEventListener('click',async e=>{const q=n=>d.querySelector(`[name=${n}]`).value;
-      if(e.target.dataset.del){if(confirm('Hapus ruang?')){await api('deleteRoom',[e.target.dataset.del]);d.remove();act.ruang();}}
-      if(e.target.dataset.v){const r=R.rows.find(x=>x.id==e.target.dataset.v),S=await api('list',['seats',r.id]);
-        d.querySelector('#denah').innerHTML=`<div style="margin:10px 0;text-align:center;background:#e2e8f0;padding:4px;border-radius:6px">PAPAN / PENGAWAS</div><div style="display:grid;grid-template-columns:repeat(${r.cols},1fr);gap:6px">${S.rows.map(s=>`<div style="border:1px solid var(--border);border-radius:8px;padding:6px;font-size:11px;text-align:center"><b>${s.seat_no}</b><br>${s.nama}<br><span style="color:var(--text-muted)">${s.kelas||''}</span></div>`).join('')}</div><button onclick="window.print()" style="margin-top:8px">Cetak</button>`;}
-      if(e.target.dataset.save!==undefined){const k=val(d,'kl');
-        const x=await api('buildRoom',[{name:q('nm'),cols:+q('co'),rows:+q('ro'),kelas:k.length?k:null,acak:d.querySelector('[name=ac]').checked,supervisor_ids:val(d,'pg')}]);
-        showToast(x.success?'Ruang dibuat':'Gagal',x.success?'success':'error');d.remove();act.ruang();}});};
-  function mount(){
-    if(!STATE.session||!['admin','guru'].includes(String(STATE.session.Role).toLowerCase())||document.getElementById('lanjutanFab'))return;
-    const b=document.createElement('button');b.id='lanjutanFab';b.innerHTML='<i class="fa-solid fa-toolbox"></i> Fitur Lanjutan';
-    b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:9000;background:var(--primary);color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:700;box-shadow:var(--shadow-lg);cursor:pointer';
-    const m=document.createElement('div');m.style.cssText='display:none;position:fixed;right:18px;bottom:70px;z-index:9000;background:#fff;border-radius:12px;box-shadow:var(--shadow-lg);padding:8px;min-width:250px';
-    const L=[['sesi','Sesi Ujian (mode sesi/durasi, kelas & siswa peserta)'],['ruang','Ruang Ujian, Denah & Pengawas'],['siswa','Import Siswa (NIS, username, password, kelas, jurusan, agama)'],['mapel','Import Mapel (kode, nama, agama)'],['paksaSatu','Selesai Paksa per Siswa'],['paksaMassal','Selesai Paksa Massal'],['hapusRiwayat','Hapus Riwayat Ujian'],['backup','Backup Data (.json)'],['restore','Restore Data']];
-    m.innerHTML=L.map(([k,t])=>`<div data-k="${k}" style="padding:9px 12px;cursor:pointer;border-radius:8px;font-size:13px">${t}</div>`).join('');
-    m.onclick=e=>{const k=e.target.dataset.k;if(k){m.style.display='none';act[k]();}};
-    b.onclick=()=>m.style.display=m.style.display==='none'?'block':'none';
-    document.body.append(m,b);
-  }
-  setInterval(mount,1500);
-})();
-</script>
 </body>
 </html>
