@@ -2361,19 +2361,19 @@
     }
 
     /* ================= KONFIGURASI SUPABASE (WAJIB DIISI SEBELUM UPLOAD KE GITHUB) ================= */
-    const SUPABASE_CONFIG = {
+    const  = {
       url: 'https://hzinxsbuknilzljvvhyj.supabase.co',      // Ganti dengan Project URL Supabase Anda
       anonKey: 'sb_publishable_wTYEUzFz-SXIvR5ED6LT-A_N0_Ubqzt',       // Ganti dengan anon public key Supabase Anda
       bucket: 'cbt-assets'
     };
 
     function getSupabaseConfig() {
-      const url = (SUPABASE_CONFIG.url || '').replace(/\/+$/, '');
-      const key = (SUPABASE_CONFIG.anonKey || '').trim();
+      const url = (.url || '').replace(/\/+$/, '');
+      const key = (.anonKey || '').trim();
       if (!url || url.includes('PROYEK_ANDA') || !key || key.includes('GANTI_ANON')) {
-        throw new Error('Konfigurasi SUPABASE_CONFIG di index.html belum diisi dengan Project URL dan Anon Key Supabase Anda.');
+        throw new Error('Konfigurasi  di index.html belum diisi dengan Project URL dan Anon Key Supabase Anda.');
       }
-      return { url, key, bucket: SUPABASE_CONFIG.bucket || 'cbt-assets' };
+      return { url, key, bucket: .bucket || 'cbt-assets' };
     }
 
     async function callSupabaseRpc(action, args = []) {
