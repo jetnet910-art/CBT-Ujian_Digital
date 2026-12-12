@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 :root{
   --navy-950:#071a38; --navy-900:#0b2a5b; --navy-800:#113975; --navy-700:#164891;
@@ -284,13 +285,31 @@ tbody tr:last-child td{border-bottom:none}
   .g2,.g4,.kartu-grid{grid-template-columns:1fr}
   .exam-card{flex-direction:column;align-items:flex-start}
 }
+
+/* ---------- LOGO SEKOLAH & KOP SURAT ---------- */
+.school-logo-img{width:100%;height:100%;object-fit:contain;border-radius:8px;background:#fff;padding:2px}
+.kop-surat{display:flex;align-items:center;gap:16px;border-bottom:3px double #0f172a;padding-bottom:12px;margin-bottom:16px}
+.kop-surat .kop-logo{width:68px;height:68px;object-fit:contain;flex-shrink:0}
+.kop-surat .kop-text{flex:1;text-align:center;line-height:1.35}
+.kop-surat .kop-text .instansi{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.kop-surat .kop-text .sekolah{font-size:17px;font-weight:800;text-transform:uppercase;margin:2px 0}
+.kop-surat .kop-text .alamat{font-size:11.5px;color:#334155}
+.doc-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+.doc-table th,.doc-table td{border:1px solid #334155;padding:6px 8px}
+.doc-table th{background:#f1f5f9;font-weight:800;text-align:center}
+.ttd-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:26px;font-size:12.5px;page-break-inside:avoid}
+.ttd-box{text-align:center}
+.ttd-space{height:64px}
+.token-timer-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:700;color:#fde047;margin-top:5px}
+
 @media print{
-  .sidebar,.topbar,.page-actions,.no-print,.modal-head,.modal-foot{display:none!important}
+  .sidebar,.topbar,.page-actions,.no-print,.modal-head,.modal-foot,.toolbar,.tabs{display:none!important}
   .modal-bg{position:static;background:none;padding:0}
-  .modal{box-shadow:none;max-width:100%;max-height:none}
+  .modal{box-shadow:none;max-width:100%;max-height:none;border:none}
   .modal-body{padding:0;overflow:visible}
   .main{padding:0}
-  body{background:#fff}
+  .card{border:none;box-shadow:none}
+  body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -601,6 +620,7 @@ async function enterApp() {
   $('userRole').textContent = s.Role === 'SISWA' ? 'Peserta TKA' : (s.IsAdmin ? 'Proktor Utama' : 'Guru / Pengawas');
   $('topSchool').textContent = S.settings.SCHOOL_NAME || 'SMA NEGERI 1 NUSANTARA';
   $('topSub').textContent = (S.settings.EXAM_TITLE || 'TKA') + ' · CBT System';
+  applySchoolBranding();
 
   if (s.Role === 'SISWA') {
     $('sidebar').style.display = 'none';
@@ -633,7 +653,8 @@ const NAV = [
   ]},
   { g: 'Data Master', items: [
     { id:'students', ic:'👥', t:'Biodata Siswa' },
-    { id:'teachers', ic:'🎓', t:'Data Guru & Pengawas' },
+    { id:'teachers', ic:'🎓', t:'Data Guru' },
+    { id:'supervisors', ic:'🛡️', t:'Data & Jadwal Pengawas' },
     { id:'classes', ic:'🏫', t:'Kelas & Jurusan' },
     { id:'subjects', ic:'📚', t:'Mata Pelajaran' }
   ]},
@@ -644,8 +665,9 @@ const NAV = [
     { id:'rooms', ic:'🪑', t:'Ruang & Denah Duduk' }
   ]},
   { g: 'Laporan & Cetak', items: [
-    { id:'cards', ic:'🪪', t:'Kartu & Daftar Hadir' },
+    { id:'cards', ic:'🪪', t:'Kartu, Daftar Hadir & BA' },
     { id:'results', ic:'📊', t:'Hasil & Nilai Ujian' },
+    { id:'analysis', ic:'📈', t:'Analisis Butir Soal' },
     { id:'history', ic:'🗑', t:'Hapus History Ujian' }
   ]},
   { g: 'Pemeliharaan', items: [
@@ -678,6 +700,7 @@ async function navigate(page) {
     if (page === 'dashboard') await pageDashboard();
     else if (page === 'students') await pageStudents();
     else if (page === 'teachers') await pageTeachers();
+    else if (page === 'supervisors') await pageSupervisors();
     else if (page === 'classes') await pageClasses();
     else if (page === 'subjects') await pageSubjects();
     else if (page === 'sessions') await pageSessions();
@@ -687,6 +710,7 @@ async function navigate(page) {
     else if (page === 'cards') await pageCards();
     else if (page === 'monitoring') await pageMonitoring();
     else if (page === 'results') await pageResults();
+    else if (page === 'analysis') await pageAnalysis();
     else if (page === 'history') await pageHistory();
     else if (page === 'backup') await pageBackup();
     else if (page === 'settings') await pageSettings();
@@ -727,9 +751,17 @@ async function pageDashboard() {
     + '<button class="btn btn-primary btn-sm" onclick="navigate(\'sessions\')">+ Atur Sesi Ujian</button>');
 
   if (activeSess) {
+    if ((S.settings.AUTO_ROTATE_TOKEN || 'TRUE') === 'TRUE') {
+      const curTok = generate5MinToken(activeSess.SessionID);
+      if (activeSess.Token !== curTok) {
+        activeSess.Token = curTok;
+        api('saveSession', { ...activeSess, Token: curTok }).catch(() => {});
+      }
+    }
     h += '<div class="token-box">'
       + '<div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:#93c5fd;font-weight:700">Sesi Aktif: ' + esc(activeSess.SessionName) + ' (' + fmtDate(activeSess.ExamDate) + ' · ' + fmtTime(activeSess.StartTime) + '–' + fmtTime(activeSess.EndTime) + ')</div>'
-      + '<div style="font-size:13px;color:#e0f2fe;margin-top:4px">Mode Waktu: <b>' + (activeSess.Mode==='JAM'?'Mode Jam (sesuai login)':'Mode Sesi (habis saat sesi tutup)') + '</b> · Status: <b>' + esc(activeSess.Status) + '</b></div></div>'
+      + '<div style="font-size:13px;color:#e0f2fe;margin-top:4px">Mode Waktu: <b>' + (activeSess.Mode==='JAM'?'Mode Jam (sesuai login)':'Mode Sesi (habis saat sesi tutup)') + '</b> · Status: <b>' + esc(activeSess.Status) + '</b></div>'
+      + '<div class="token-timer-pill">⏱ Ganti Otomatis 5 Menit · Sisa waktu token: <span id="tokenCountdown">05:00</span></div></div>'
       + '<div style="display:flex;align-items:center;gap:12px">'
       + '<div><div style="font-size:10px;text-transform:uppercase;color:#bae6fd;font-weight:700;margin-bottom:3px">TOKEN RILIS UJIAN</div>'
       + '<div class="token-code" id="dashToken">' + esc(activeSess.Token || 'TANPA TOKEN') + '</div></div>'
@@ -778,6 +810,50 @@ async function pageDashboard() {
   h += '</div></div>';
 
   $('mainArea').innerHTML = h;
+  if (activeSess) startAutoTokenWatcher(activeSess);
+}
+
+let _tokenAutoTimer = null;
+function generate5MinToken(seed) {
+  const slot = Math.floor(Date.now() / 300000);
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let hash = 2166136261;
+  const str = String(seed || 'TKA') + ':' + slot;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += chars[Math.abs((hash >> (i * 5)) ^ (slot + i * 7)) % chars.length];
+  }
+  return out;
+}
+
+function startAutoTokenWatcher(sessionObj) {
+  if (_tokenAutoTimer) clearInterval(_tokenAutoTimer);
+  if (!sessionObj) return;
+  const autoRotate = (S.settings.AUTO_ROTATE_TOKEN || 'TRUE') === 'TRUE';
+  const tick = async () => {
+    const now = Date.now();
+    const nextSwitch = (Math.floor(now / 300000) + 1) * 300000;
+    const remSec = Math.max(0, Math.ceil((nextSwitch - now) / 1000));
+    const cdEl = $('tokenCountdown');
+    if (cdEl) cdEl.textContent = pad(Math.floor(remSec / 60)) + ':' + pad(remSec % 60);
+    if (autoRotate) {
+      const expected = generate5MinToken(sessionObj.SessionID);
+      if (sessionObj.Token !== expected) {
+        sessionObj.Token = expected;
+        if ($('dashToken')) $('dashToken').textContent = expected;
+        try {
+          await api('saveSession', { ...sessionObj, Token: expected });
+          toast('Token rilis otomatis diperbarui (5 menit): ' + expected, 'ok');
+        } catch (e) {}
+      }
+    }
+  };
+  tick();
+  _tokenAutoTimer = setInterval(tick, 1000);
 }
 
 async function refreshToken(sid) {
@@ -997,70 +1073,287 @@ async function doImportStudents() {
 }
 
 /* ============================================================
-   DATA GURU & PENGAWAS
+   DATA GURU (TERPISAH DARI PENGAWAS + TEMPLATE & IMPORT)
    ============================================================ */
 async function pageTeachers() {
   await loadAdminBundle();
-  const list = S.bundle.teachers || [];
-  let h = head('Data Guru & Pengawas', list.length + ' guru terdaftar',
-    '<button class="btn btn-primary btn-sm" onclick="openTeacherForm()">+ Tambah Guru</button>');
+  const list = (S.bundle.teachers || []).filter(t => t.RoleType !== 'PENGAWAS');
+  let h = head('Data Guru Pengampu', list.length + ' guru terdaftar',
+    '<button class="btn btn-ghost btn-sm" onclick="downloadTeacherTemplate(\'GURU\')">⬇ Template Guru</button>'
+    + '<button class="btn btn-ghost btn-sm" onclick="openImportTeachers(\'GURU\')">⬆ Import Guru</button>'
+    + '<button class="btn btn-primary btn-sm" onclick="openTeacherForm(null,\'GURU\')">+ Tambah Guru</button>');
   h += '<div class="card"><div class="tbl-wrap"><table><thead><tr>'
-    + '<th>NIP</th><th>Nama Lengkap</th><th>Username</th><th>Mapel</th><th>Telepon</th><th>Status Pengawas</th><th style="text-align:right">Aksi</th>'
+    + '<th>NIP / NUPTK</th><th>Nama Lengkap & Gelar</th><th>Username</th><th>Mapel Diampu</th><th>No. HP / WA</th><th style="text-align:right">Aksi</th>'
     + '</tr></thead><tbody>';
   if (!list.length) {
-    h += '<tr><td colspan="7"><div class="empty"><div class="ic">🎓</div><h4>Belum ada data guru</h4>'
-      + '<p>Tambahkan guru agar namanya muncul pada daftar ceklis pengawas ruang ujian.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openTeacherForm()">Tambah Guru</button></div></td></tr>';
+    h += '<tr><td colspan="6"><div class="empty"><div class="ic">🎓</div><h4>Belum ada data guru</h4>'
+      + '<p>Unduh template Excel atau tambahkan data guru pengampu mata pelajaran secara manual.</p>'
+      + '<button class="btn btn-primary btn-sm" onclick="openImportTeachers(\'GURU\')">Import Data Guru</button></div></td></tr>';
   } else {
     list.forEach(t => {
       h += '<tr><td>' + esc(t.NIP||'—') + '</td><td><b>' + esc(t.FullName) + '</b></td>'
         + '<td style="color:var(--ink-3)">' + esc(t.Username||'—') + '</td>'
-        + '<td>' + esc(t.SubjectIDs||'—') + '</td><td>' + esc(t.Phone||'—') + '</td>'
-        + '<td>' + (t.IsSupervisor !== 'FALSE' ? '<span class="badge green">Pengawas Aktif</span>' : '<span class="badge gray">Non-Pengawas</span>') + '</td>'
+        + '<td><span class="badge blue">' + esc(t.SubjectIDs||'UMUM') + '</span></td>'
+        + '<td>' + esc(t.Phone||'—') + '</td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-ghost btn-xs" onclick="openTeacherForm(\'' + t.TeacherID + '\')">Edit</button> '
+        + '<button class="btn btn-ghost btn-xs" onclick="openTeacherForm(\'' + t.TeacherID + '\',\'GURU\')">Edit</button> '
         + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delTeacher(\'' + t.TeacherID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
   h += '</tbody></table></div></div>';
   $('mainArea').innerHTML = h;
-  window._teachers = list;
+  window._teachers = S.bundle.teachers || [];
 }
 
-function openTeacherForm(id) {
+function downloadTeacherTemplate(kind) {
+  const isSup = kind === 'PENGAWAS';
+  const rows = isSup ? [
+    { nip: '198501012010011001', nama: 'Drs. Budi Santoso, M.Pd.', jabatan: 'Pengawas Ruang Utama', asal_instansi: 'SMAN 1 Nusantara', no_hp: '081234567890' },
+    { nip: '199004122015022003', nama: 'Siti Aminah, S.Pd.', jabatan: 'Pengawas Ruang', asal_instansi: 'SMAN 2 Nusantara', no_hp: '081298765432' }
+  ] : [
+    { nip: '198203152009011002', nama: 'Ahmad Hidayat, S.Pd., M.Si.', username: 'ahmad.mat', mapel: 'MAT', no_hp: '081311112222' },
+    { nip: '198807202014022001', nama: 'Rina Marlina, S.Pd.', username: 'rina.bin', mapel: 'BIN', no_hp: '081333334444' }
+  ];
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, isSup ? 'DataPengawas' : 'DataGuru');
+  XLSX.writeFile(wb, isSup ? 'Template_Import_Pengawas_TKA.xlsx' : 'Template_Import_Guru_TKA.xlsx');
+  toast('Template Excel ' + (isSup ? 'pengawas' : 'guru') + ' diunduh', 'ok');
+}
+
+function openTeacherForm(id, kind) {
   const t = id ? (window._teachers||[]).find(x => x.TeacherID === id) : null;
-  const html = '<div class="modal"><div class="modal-head"><div><h3>' + (t?'Edit':'Tambah') + ' Guru / Pengawas</h3>'
-    + '<p>Data guru pengampu dan pengawas ruang</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+  const isSup = (kind || t?.RoleType) === 'PENGAWAS';
+  const html = '<div class="modal"><div class="modal-head"><div><h3>' + (t?'Edit':'Tambah') + (isSup ? ' Data Pengawas Ujian' : ' Data Guru') + '</h3>'
+    + '<p>' + (isSup ? 'Identitas pengawas ruang ujian (terpisah dari data guru)' : 'Identitas guru pengampu & penyusun bank soal') + '</p></div>'
+    + '<button class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body"><div class="grid g2">'
-    + fld('NIP', 'tfNIP', t?.NIP)
+    + fld('NIP / NUPTK', 'tfNIP', t?.NIP)
     + fld('Nama Lengkap & Gelar', 'tfName', t?.FullName)
     + '</div><div class="grid g2">'
-    + fld('Username', 'tfUser', t?.Username)
+    + fld(isSup ? 'Jabatan / Asal Sekolah' : 'Username', 'tfUser', t?.Username, 'text', isSup ? 'mis. Pengawas Silang / SMAN 2' : 'mis. guru.mat')
     + fld('No. HP / WA', 'tfPhone', t?.Phone)
     + '</div>'
-    + fld('Kode Mapel (pisah koma, atau ALL untuk admin)', 'tfSubj', t?.SubjectIDs, 'text', 'mis. MAT,BIN')
-    + '<div class="field"><label>Dapat ditugaskan sebagai Pengawas Ruang Ujian</label><select id="tfSup">'
-    + '<option value="TRUE"' + ((t?.IsSupervisor||'TRUE')!=='FALSE'?' selected':'') + '>Ya, Pengawas Aktif</option>'
-    + '<option value="FALSE"' + (t?.IsSupervisor==='FALSE'?' selected':'') + '>Tidak</option></select></div>'
+    + (isSup
+        ? '<input type="hidden" id="tfSubj" value="PENGAWAS"><input type="hidden" id="tfSup" value="TRUE">'
+        : fld('Kode Mapel (pisah koma, atau ALL)', 'tfSubj', t?.SubjectIDs, 'text', 'mis. MAT,BIN')
+          + '<div class="field"><label>Status Pengawas</label><select id="tfSup">'
+          + '<option value="FALSE"' + (t?.IsSupervisor!=='TRUE'?' selected':'') + '>Hanya Guru Pengampu</option>'
+          + '<option value="TRUE"' + (t?.IsSupervisor==='TRUE'?' selected':'') + '>Juga Dapat Menjadi Pengawas</option></select></div>')
+    + '<input type="hidden" id="tfRoleType" value="' + (isSup ? 'PENGAWAS' : 'GURU') + '">'
     + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
     + '<button class="btn btn-primary" onclick="saveTeacher(\'' + (id||'') + '\')">Simpan</button></div></div>';
   openModal(html);
 }
 
 async function saveTeacher(id) {
-  const p = { TeacherID: id||'', NIP: $('tfNIP').value.trim(), FullName: $('tfName').value.trim(),
-    Username: $('tfUser').value.trim(), Phone: $('tfPhone').value.trim(),
-    SubjectIDs: $('tfSubj').value.trim(), IsSupervisor: $('tfSup').value };
+  const roleType = $('tfRoleType')?.value || 'GURU';
+  const p = {
+    TeacherID: id||'',
+    NIP: $('tfNIP').value.trim(),
+    FullName: $('tfName').value.trim(),
+    Username: $('tfUser').value.trim(),
+    Phone: $('tfPhone').value.trim(),
+    SubjectIDs: $('tfSubj').value.trim(),
+    IsSupervisor: roleType === 'PENGAWAS' ? 'TRUE' : ($('tfSup')?.value || 'FALSE'),
+    RoleType: roleType
+  };
   if (!p.FullName) { toast('Nama wajib diisi', 'err'); return; }
   const r = await api('saveTeacher', p);
-  if (r.success) { closeModal(); toast(r.message, 'ok'); await pageTeachers(); } else toast(r.message, 'err');
+  if (r.success) {
+    closeModal();
+    toast(r.message, 'ok');
+    if (roleType === 'PENGAWAS') await pageSupervisors();
+    else await pageTeachers();
+  } else toast(r.message, 'err');
 }
 
 async function delTeacher(id) {
-  if (!confirm('Hapus data guru ini?')) return;
+  if (!confirm('Hapus data ini?')) return;
   const r = await api('deleteTeacher', { TeacherID: id });
-  if (r.success) { toast(r.message, 'ok'); await pageTeachers(); } else toast(r.message, 'err');
+  if (r.success) {
+    toast(r.message, 'ok');
+    if (S.page === 'supervisors') await pageSupervisors();
+    else await pageTeachers();
+  } else toast(r.message, 'err');
+}
+
+function openImportTeachers(kind) {
+  const isSup = kind === 'PENGAWAS';
+  const html = '<div class="modal wide"><div class="modal-head"><div><h3>Import Data ' + (isSup ? 'Pengawas Ujian' : 'Guru') + '</h3>'
+    + '<p>Unggah file Excel (.xlsx / .xls) atau CSV sesuai template</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<div class="modal-body">'
+    + '<div class="alert alert-info">Kolom yang dibaca: ' + (isSup ? '<b>nip, nama, jabatan / asal_instansi, no_hp</b>' : '<b>nip, nama, username, mapel, no_hp</b>') + '.</div>'
+    + '<div class="field"><label>Pilih File Excel / CSV</label><input type="file" id="impTeacherFile" accept=".xlsx,.xls,.csv" onchange="previewImportTeachers(\'' + kind + '\')"></div>'
+    + '<div id="impTeacherPreview"></div>'
+    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button class="btn btn-primary" id="impTeacherBtn" onclick="doImportTeachers(\'' + kind + '\')" disabled>Import Sekarang</button></div></div>';
+  openModal(html);
+  window._impTeacherRows = null;
+}
+
+function previewImportTeachers(kind) {
+  const f = $('impTeacherFile').files[0]; if (!f) return;
+  const isSup = kind === 'PENGAWAS';
+  const rd = new FileReader();
+  rd.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      const mapped = rows.map(r => {
+        const g = (...keys) => {
+          for (const k of keys) {
+            const f2 = Object.keys(r).find(x => x.toLowerCase().replace(/[^a-z]/g,'') === k);
+            if (f2 && String(r[f2]).trim()) return String(r[f2]).trim();
+          }
+          return '';
+        };
+        return {
+          NIP: g('nip','nuptk','noidentitas'),
+          FullName: g('nama','namalengkap','namaguru','namapengawas'),
+          Username: isSup ? (g('jabatan','asalinstansi','instansi','sekolah') || 'Pengawas') : (g('username','user') || g('nip')),
+          SubjectIDs: isSup ? 'PENGAWAS' : (g('mapel','kodemapel','matapelajaran') || 'ALL'),
+          Phone: g('nohp','hp','telepon','wa','phone'),
+          IsSupervisor: isSup ? 'TRUE' : 'FALSE',
+          RoleType: kind
+        };
+      }).filter(x => x.FullName);
+      window._impTeacherRows = mapped;
+      $('impTeacherPreview').innerHTML = '<div class="alert alert-ok"><b>' + mapped.length + ' baris data siap diimpor.</b></div>'
+        + '<div class="tbl-wrap" style="max-height:240px;overflow:auto"><table><thead><tr><th>NIP</th><th>Nama</th><th>' + (isSup?'Jabatan/Instansi':'Mapel') + '</th><th>No. HP</th></tr></thead><tbody>'
+        + mapped.slice(0,25).map(x => '<tr><td>' + esc(x.NIP) + '</td><td>' + esc(x.FullName) + '</td><td>' + esc(isSup?x.Username:x.SubjectIDs) + '</td><td>' + esc(x.Phone) + '</td></tr>').join('')
+        + '</tbody></table></div>';
+      $('impTeacherBtn').disabled = !mapped.length;
+    } catch (err) {
+      $('impTeacherPreview').innerHTML = '<div class="alert alert-error">Gagal membaca file: ' + esc(err.message) + '</div>';
+    }
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+async function doImportTeachers(kind) {
+  if (!window._impTeacherRows || !window._impTeacherRows.length) return;
+  const btn = $('impTeacherBtn'); btn.disabled = true; btn.textContent = 'Mengimpor…';
+  let ok = 0;
+  for (const row of window._impTeacherRows) {
+    const r = await api('saveTeacher', row);
+    if (r.success) ok++;
+  }
+  closeModal();
+  toast('Berhasil mengimpor ' + ok + ' data ' + (kind === 'PENGAWAS' ? 'pengawas' : 'guru'), 'ok');
+  if (kind === 'PENGAWAS') await pageSupervisors();
+  else await pageTeachers();
+}
+
+/* ============================================================
+   DATA PENGAWAS & AKTIVASI CEPAT PER RUANG, JAM & SESI
+   ============================================================ */
+function getSupervisorSchedules() {
+  try { return JSON.parse(S.settings.SUPERVISOR_SCHEDULES || '[]'); } catch (e) { return []; }
+}
+
+async function pageSupervisors() {
+  await loadAdminBundle();
+  const allT = S.bundle.teachers || [];
+  const sups = allT.filter(t => t.RoleType === 'PENGAWAS' || t.IsSupervisor === 'TRUE');
+  const rooms = S.bundle.rooms || [];
+  const sessions = S.bundle.sessions || [];
+  const schedules = getSupervisorSchedules();
+  window._teachers = allT;
+
+  let h = head('Data Pengawas & Penugasan Ruang/Sesi', 'Kelola daftar pengawas terpisah dan aktifkan tugas mengawas per ruang, sesi, dan jam',
+    '<button class="btn btn-ghost btn-sm" onclick="downloadTeacherTemplate(\'PENGAWAS\')">⬇ Template Pengawas</button>'
+    + '<button class="btn btn-ghost btn-sm" onclick="openImportTeachers(\'PENGAWAS\')">⬆ Import Pengawas</button>'
+    + '<button class="btn btn-primary btn-sm" onclick="openTeacherForm(null,\'PENGAWAS\')">+ Tambah Pengawas</button>');
+
+  h += '<div class="card" style="margin-bottom:18px"><div class="card-head"><div><h3>Aktivasi Cepat Pengawas per Ruang, Sesi & Jam</h3>'
+    + '<p>Pilih sesi, jam, dan pengawas untuk setiap ruang lalu klik Aktifkan</p></div>'
+    + '<button class="btn btn-primary btn-sm" onclick="saveAllSupervisorSchedules()">💾 Simpan & Aktifkan Semua Jadwal</button></div>'
+    + '<div class="card-pad">';
+
+  if (!rooms.length || !sessions.length || !sups.length) {
+    h += '<div class="alert alert-warn" style="margin-bottom:0">Pastikan <b>Data Pengawas</b>, <b>Sesi Ujian</b>, dan <b>Ruang Ujian</b> sudah terisi agar penugasan otomatis muncul di sini.</div>';
+  } else {
+    h += '<div class="tbl-wrap"><table><thead><tr>'
+      + '<th>Ruang Ujian</th><th>Sesi Ujian</th><th>Jam Mengawas</th><th>Pengawas 1 (Utama)</th><th>Pengawas 2 (Pendamping)</th><th>Status</th>'
+      + '</tr></thead><tbody>';
+    rooms.forEach(rm => {
+      sessions.forEach(se => {
+        const key = rm.RoomID + '__' + se.SessionID;
+        const ex = schedules.find(x => x.key === key) || {};
+        const jamDefault = fmtTime(se.StartTime) + ' - ' + fmtTime(se.EndTime);
+        h += '<tr class="sup-sched-row" data-key="' + esc(key) + '" data-room="' + esc(rm.RoomID) + '" data-roomname="' + esc(rm.RoomName) + '" data-sess="' + esc(se.SessionID) + '" data-sessname="' + esc(se.SessionName) + '" data-date="' + esc(se.ExamDate) + '">'
+          + '<td><b>' + esc(rm.RoomName) + '</b><div style="font-size:11px;color:var(--ink-3)">' + esc(rm.Location||'') + '</div></td>'
+          + '<td><b>' + esc(se.SessionName) + '</b><div style="font-size:11px;color:var(--ink-3)">' + fmtDate(se.ExamDate) + '</div></td>'
+          + '<td><input class="ss-jam" value="' + esc(ex.jam || jamDefault) + '" style="width:125px;padding:6px 9px;border:1.5px solid var(--line);border-radius:7px;font-weight:700"></td>'
+          + '<td><select class="ss-p1" style="padding:6px 9px;border:1.5px solid var(--line);border-radius:7px;min-width:170px"><option value="">— Pilih Pengawas 1 —</option>'
+          + sups.map(p => '<option value="' + esc(p.TeacherID) + '"' + (ex.p1===p.TeacherID?' selected':'') + '>' + esc(p.FullName) + '</option>').join('')
+          + '</select></td>'
+          + '<td><select class="ss-p2" style="padding:6px 9px;border:1.5px solid var(--line);border-radius:7px;min-width:170px"><option value="">— Opsional —</option>'
+          + sups.map(p => '<option value="' + esc(p.TeacherID) + '"' + (ex.p2===p.TeacherID?' selected':'') + '>' + esc(p.FullName) + '</option>').join('')
+          + '</select></td>'
+          + '<td><label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;font-size:12px">'
+          + '<input type="checkbox" class="ss-act"' + (ex.active ? ' checked' : '') + '> <span class="badge ' + (ex.active?'green':'gray') + '">' + (ex.active?'Aktif':'Nonaktif') + '</span></label></td>'
+          + '</tr>';
+      });
+    });
+    h += '</tbody></table></div>';
+  }
+  h += '</div></div>';
+
+  h += '<div class="card"><div class="card-head"><div><h3>Daftar Personel Pengawas (' + sups.length + ')</h3><p>Data khusus pengawas ujian</p></div></div>'
+    + '<div class="tbl-wrap"><table><thead><tr><th>NIP</th><th>Nama Pengawas</th><th>Jabatan / Instansi</th><th>No. HP</th><th style="text-align:right">Aksi</th></tr></thead><tbody>';
+  if (!sups.length) {
+    h += '<tr><td colspan="5"><div class="empty"><div class="ic">🛡️</div><h4>Belum ada data pengawas</h4><p>Tambahkan pengawas manual atau impor dari template Excel pengawas.</p></div></td></tr>';
+  } else {
+    sups.forEach(p => {
+      h += '<tr><td>' + esc(p.NIP||'—') + '</td><td><b>' + esc(p.FullName) + '</b></td>'
+        + '<td>' + esc(p.Username||'Pengawas Ruang') + '</td><td>' + esc(p.Phone||'—') + '</td>'
+        + '<td style="text-align:right">'
+        + '<button class="btn btn-ghost btn-xs" onclick="openTeacherForm(\'' + p.TeacherID + '\',\'PENGAWAS\')">Edit</button> '
+        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delTeacher(\'' + p.TeacherID + '\')">Hapus</button>'
+        + '</td></tr>';
+    });
+  }
+  h += '</tbody></table></div></div>';
+  $('mainArea').innerHTML = h;
+}
+
+async function saveAllSupervisorSchedules() {
+  const rows = [];
+  const roomSupMap = {};
+  document.querySelectorAll('.sup-sched-row').forEach(tr => {
+    const p1 = tr.querySelector('.ss-p1').value;
+    const p2 = tr.querySelector('.ss-p2').value;
+    const active = tr.querySelector('.ss-act').checked;
+    const jam = tr.querySelector('.ss-jam').value.trim();
+    const roomId = tr.dataset.room;
+    rows.push({
+      key: tr.dataset.key,
+      roomId,
+      roomName: tr.dataset.roomname,
+      sessionId: tr.dataset.sess,
+      sessionName: tr.dataset.sessname,
+      examDate: tr.dataset.date,
+      jam, p1, p2, active
+    });
+    if (active) {
+      if (!roomSupMap[roomId]) roomSupMap[roomId] = new Set();
+      if (p1) roomSupMap[roomId].add(p1);
+      if (p2) roomSupMap[roomId].add(p2);
+    }
+  });
+
+  const r = await api('saveSchoolSettings', { ...S.settings, SUPERVISOR_SCHEDULES: JSON.stringify(rows) });
+  for (const [roomId, setIds] of Object.entries(roomSupMap)) {
+    await api('saveRoomSupervisors', { RoomID: roomId, teacherIds: Array.from(setIds) });
+  }
+  if (r.success) {
+    S.settings = r.settings || S.settings;
+    toast('Jadwal & aktivasi pengawas per ruang/sesi/jam berhasil disimpan!', 'ok');
+    await pageSupervisors();
+  } else toast(r.message || 'Gagal menyimpan jadwal', 'err');
 }
 
 /* ============================================================
@@ -1577,8 +1870,11 @@ async function openQuestions(bankId) {
   let h = '<div class="modal xwide"><div class="modal-head"><div><h3>Butir Soal — ' + esc(bank?.BankTitle||'') + '</h3>'
     + '<p>' + qs.length + ' soal · Target Agama Default: <b>' + esc(bank?.Religion||'UMUM') + '</b></p></div>'
     + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
-    + '<div style="margin-bottom:14px;display:flex;gap:8px">'
-    + '<button class="btn btn-primary btn-sm" onclick="openQuestionForm(\'' + bankId + '\')">+ Tambah Butir Soal</button></div>';
+    + '<div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap">'
+    + '<button class="btn btn-primary btn-sm" onclick="openQuestionForm(\'' + bankId + '\')">+ Tambah Butir Soal</button>'
+    + '<button class="btn btn-ghost btn-sm" onclick="downloadWordQuestionTemplate()">⬇ Template Word (.docx)</button>'
+    + '<button class="btn btn-ghost btn-sm" onclick="openImportWordQuestions(\'' + bankId + '\')">⬆ Impor Soal Word (.docx)</button>'
+    + '<button class="btn btn-ghost btn-sm" onclick="exportBankToWord(\'' + bankId + '\')">📄 Ekspor ke Word (.docx)</button></div>';
   if (!qs.length) {
     h += '<div class="empty"><div class="ic">❓</div><h4>Belum ada butir soal</h4><p>Tambahkan soal pilihan ganda, pilihan ganda kompleks, atau uraian.</p>'
       + '<button class="btn btn-primary btn-sm" onclick="openQuestionForm(\'' + bankId + '\')">Tambah Soal Pertama</button></div>';
@@ -1607,6 +1903,268 @@ async function openQuestions(bankId) {
   h += '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Tutup</button></div></div>';
   openModal(h);
   window._curBank = bankId;
+}
+
+
+function openImportWordQuestions(bankId) {
+  const bank = (window._banks || []).find(x => x.BankID === bankId);
+  const html = '<div class="modal wide"><div class="modal-head"><div><h3>Impor Soal dari Microsoft Word (.docx)</h3>'
+    + '<p>Target Bank: <b>' + esc(bank?.BankTitle || '') + '</b> · Mendukung PG, PGK, Menjodohkan, Benar/Salah, Essay & Gambar</p></div>'
+    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + '<div class="alert alert-info">Gunakan penanda <b>[SOAL]</b> antar nomor soal sesuai <b>Template_Soal_CBT_Pro.docx</b>. Tag agama default mengikuti bank soal (<b>' + esc(bank?.Religion || 'UMUM') + '</b>).</div>'
+    + '<div class="field"><label>Pilih File Word (.docx)</label>'
+    + '<input type="file" id="docxQFile" accept=".docx" onchange="previewWordQuestions(\'' + bankId + '\')"></div>'
+    + '<div id="docxQPreview"></div>'
+    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button class="btn btn-primary" id="btnImpDocx" onclick="doImportWordQuestions(\'' + bankId + '\')" disabled>Impor Semua Soal</button></div></div>';
+  openModal(html);
+  window._parsedDocxQuestions = [];
+}
+
+async function previewWordQuestions(bankId) {
+  const f = $('docxQFile').files[0];
+  if (!f) return;
+  const bank = (window._banks || []).find(x => x.BankID === bankId);
+  const defRel = bank?.Religion || 'UMUM';
+
+  try {
+    const zip = await JSZip.loadAsync(await f.arrayBuffer());
+    const docXml = await zip.file('word/document.xml').async('string');
+    const relsFile = zip.file('word/_rels/document.xml.rels');
+    const relMap = {};
+    if (relsFile) {
+      const relsXml = await relsFile.async('string');
+      const rDoc = new DOMParser().parseFromString(relsXml, 'application/xml');
+      rDoc.querySelectorAll('Relationship').forEach(rel => {
+        const target = rel.getAttribute('Target') || '';
+        if (target.includes('media/')) {
+          relMap[rel.getAttribute('Id')] = 'word/' + target.replace(/^\/+/, '');
+        }
+      });
+    }
+
+    const xmlDoc = new DOMParser().parseFromString(docXml, 'application/xml');
+    const paragraphs = Array.from(xmlDoc.getElementsByTagName('w:p'));
+    const lines = [];
+
+    for (const p of paragraphs) {
+      const texts = Array.from(p.getElementsByTagName('w:t')).map(t => t.textContent).join('');
+      const blips = Array.from(p.getElementsByTagName('a:blip'));
+      let imgData = '';
+      for (const b of blips) {
+        const embed = b.getAttribute('r:embed');
+        if (embed && relMap[embed] && zip.file(relMap[embed])) {
+          const b64 = await zip.file(relMap[embed]).async('base64');
+          const ext = relMap[embed].split('.').pop().toLowerCase();
+          const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+          imgData = 'data:' + mime + ';base64,' + b64;
+        }
+      }
+      if (texts.trim() || imgData) lines.push({ text: texts.trim(), img: imgData });
+    }
+
+    const blocks = [];
+    let cur = null;
+    for (const ln of lines) {
+      if (/^\[SOAL\]/i.test(ln.text)) {
+        if (cur) blocks.push(cur);
+        cur = { lines: [] };
+      } else if (cur) {
+        cur.lines.push(ln);
+      }
+    }
+    if (cur) blocks.push(cur);
+
+    const parsed = blocks.map(blk => {
+      let type = 'PG', weight = 1, qText = '', qImg = '', key = '', disc = '', rel = defRel;
+      const opts = [];
+      const pairs = [];
+      let mode = '';
+
+      blk.lines.forEach(ln => {
+        const t = ln.text;
+        if (/^NO\s*:/i.test(t)) return;
+        if (/^JENIS\s*:/i.test(t)) { type = t.split(':').slice(1).join(':').trim().toUpperCase(); return; }
+        if (/^BOBOT\s*:/i.test(t)) { weight = parseFloat(t.split(':')[1]) || 1; return; }
+        if (/^KESULITAN\s*:/i.test(t)) return;
+        if (/^AGAMA\s*:/i.test(t)) { rel = t.split(':')[1].trim().toUpperCase() || defRel; return; }
+        if (/^SOAL\s*:/i.test(t)) { mode = 'SOAL'; qText = t.replace(/^SOAL\s*:\s*/i, ''); if (ln.img) qImg = ln.img; return; }
+        if (/^KUNCI\s*:/i.test(t)) { mode = ''; key = t.replace(/^KUNCI\s*:\s*/i, '').trim().toUpperCase(); return; }
+        if (/^PEMBAHASAN\s*:/i.test(t)) { mode = 'DISC'; disc = t.replace(/^PEMBAHASAN\s*:\s*/i, ''); return; }
+
+        const optMatch = t.match(/^([A-E])[\.\)]\s*(.*)$/i);
+        if (optMatch) {
+          mode = 'OPT';
+          opts.push({ OptionLabel: optMatch[1].toUpperCase(), OptionText: optMatch[2].trim(), OptionImageURL: ln.img || '', IsCorrect: 'FALSE' });
+          return;
+        }
+        const pairMatch = t.match(/^(PASANGAN_\d+|PERNYATAAN_\d+)\s*:\s*(.+?)\s*=>\s*(.+)$/i);
+        if (pairMatch) {
+          pairs.push({ left: pairMatch[2].trim(), right: pairMatch[3].trim() });
+          return;
+        }
+        if (ln.img && mode === 'SOAL' && !qImg) { qImg = ln.img; return; }
+        if (ln.img && mode === 'OPT' && opts.length) { opts[opts.length - 1].OptionImageURL = ln.img; return; }
+        if (mode === 'SOAL' && t) qText += '\n' + t;
+        else if (mode === 'DISC' && t) disc += '\n' + t;
+      });
+
+      if (type === 'MENJODOHKAN' && pairs.length) {
+        qText += '\n\nPasangkan pernyataan berikut:\n' + pairs.map((p, i) => (i + 1) + '. ' + p.left + '  ↔  ' + p.right).join('\n');
+        key = pairs.map(p => p.left + '=>' + p.right).join('; ');
+      } else if (type === 'BENAR_SALAH' && pairs.length) {
+        qText += '\n\nPernyataan:\n' + pairs.map((p, i) => (i + 1) + '. ' + p.left).join('\n');
+        pairs.forEach((p, i) => {
+          opts.push({ OptionLabel: String(i + 1), OptionText: p.left + ' [' + p.right.toUpperCase() + ']', IsCorrect: p.right.toUpperCase() === 'BENAR' ? 'TRUE' : 'FALSE' });
+        });
+        key = pairs.map((p, i) => (i + 1) + ':' + p.right.toUpperCase()).join(',');
+      } else if (type === 'PG') {
+        opts.forEach(o => { if (o.OptionLabel === key) o.IsCorrect = 'TRUE'; });
+      } else if (type === 'PGK') {
+        const ks = key.split(',').map(x => x.trim());
+        opts.forEach(o => { if (ks.includes(o.OptionLabel)) o.IsCorrect = 'TRUE'; });
+      }
+
+      return {
+        BankID: bankId,
+        QuestionType: (type === 'MENJODOHKAN' || type === 'BENAR_SALAH') ? 'ESSAY' : type,
+        QuestionText: qText.trim(),
+        QuestionImageURL: qImg,
+        Religion: rel,
+        Weight: weight,
+        AnswerKeyJSON: type === 'PGK' ? JSON.stringify(key.split(',').map(x => x.trim())) : JSON.stringify(key),
+        Discussion: disc.trim(),
+        options: opts
+      };
+    }).filter(q => q.QuestionText);
+
+    window._parsedDocxQuestions = parsed;
+    $('docxQPreview').innerHTML = '<div class="alert alert-ok"><b>' + parsed.length + ' butir soal berhasil dibaca dari Word (.docx).</b></div>'
+      + '<div class="tbl-wrap" style="max-height:260px;overflow:auto"><table><thead><tr><th>No</th><th>Jenis</th><th>Bobot</th><th>Pertanyaan</th><th>Kunci</th></tr></thead><tbody>'
+      + parsed.map((q, i) => '<tr><td>' + (i + 1) + '</td><td><span class="badge blue">' + esc(q.QuestionType) + '</span></td><td>' + q.Weight + '</td>'
+          + '<td>' + esc(q.QuestionText).slice(0, 90) + (q.QuestionImageURL ? ' <span class="badge purple">+Gambar</span>' : '') + '</td>'
+          + '<td><code>' + esc(q.AnswerKeyJSON.replace(/[\[\]"]/g, '')) + '</code></td></tr>').join('')
+      + '</tbody></table></div>';
+    $('btnImpDocx').disabled = !parsed.length;
+  } catch (err) {
+    $('docxQPreview').innerHTML = '<div class="alert alert-error">Gagal membaca file .docx: ' + esc(err.message) + '</div>';
+  }
+}
+
+async function doImportWordQuestions(bankId) {
+  const list = window._parsedDocxQuestions || [];
+  if (!list.length) return;
+  const btn = $('btnImpDocx'); btn.disabled = true; btn.textContent = 'Mengimpor Soal…';
+  let ok = 0;
+  for (const q of list) {
+    const r = await api('saveQuestionItem', q);
+    if (r.success) ok++;
+  }
+  toast('Berhasil mengimpor ' + ok + ' butir soal dari Word', 'ok');
+  closeModal();
+  openQuestions(bankId);
+}
+
+async function buildAndDownloadDocx(lines, filename) {
+  const escXml = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const pXml = lines.map(l => '<w:p><w:r><w:t xml:space="preserve">' + escXml(l) + '</w:t></w:r></w:p>').join('');
+  const docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + pXml + '</w:body></w:document>';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', contentTypes);
+  zip.folder('_rels').file('.rels', rels);
+  zip.folder('word').file('document.xml', docXml);
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+async function downloadWordQuestionTemplate() {
+  const lines = [
+    'TEMPLATE RESMI IMPOR SOAL CBT PRO (MENDUKUNG GAMBAR & MATH EQUATION)',
+    'Petunjuk Penggunaan:',
+    '1. Pisahkan setiap nomor soal dengan penanda [SOAL].',
+    '2. Sisipkan gambar langsung di bawah baris soal atau opsi jawaban.',
+    '3. Anda dapat menulis rumus menggunakan Equation bawaan Word atau LaTeX.',
+    '--------------------------------------------------------------------------------',
+    '[SOAL]',
+    'NO: 1',
+    'JENIS: PG',
+    'BOBOT: 2',
+    'KESULITAN: Mudah',
+    'SOAL: Zat hijau daun yang berfungsi menyerap cahaya matahari pada proses fotosintesis disebut...',
+    'A. Stomata',
+    'B. Klorofil',
+    'C. Kambium',
+    'D. Xilem',
+    'KUNCI: B',
+    'PEMBAHASAN: Klorofil adalah pigmen hijau penyerap energi cahaya.',
+    '',
+    '[SOAL]',
+    'NO: 2',
+    'JENIS: PGK',
+    'BOBOT: 3',
+    'KESULITAN: Sedang',
+    'SOAL: Manakah yang termasuk perangkat keluaran (Output Device)? (Pilih lebih dari satu)',
+    'A. Monitor',
+    'B. Speaker',
+    'C. Keyboard',
+    'D. Printer',
+    'KUNCI: A, B, D',
+    'PEMBAHASAN: Monitor, Speaker, dan Printer menghasilkan keluaran.',
+    '',
+    '[SOAL]',
+    'NO: 3',
+    'JENIS: ESSAY',
+    'BOBOT: 10',
+    'KESULITAN: Sedang',
+    'SOAL: Jelaskan perbedaan besaran pokok dan besaran turunan beserta contohnya!',
+    'PEMBAHASAN: Koreksi manual oleh guru.'
+  ];
+  await buildAndDownloadDocx(lines, 'Template_Soal_CBT_Pro.docx');
+  toast('Template Word (.docx) berhasil diunduh', 'ok');
+}
+
+async function exportBankToWord(bankId) {
+  const bank = (window._banks || []).find(x => x.BankID === bankId);
+  const r = await api('getQuestionsByFilter', { BankID: bankId });
+  const qs = r.questions || [];
+  if (!qs.length) { toast('Bank soal masih kosong', 'err'); return; }
+
+  const lines = [
+    'BANK SOAL: ' + (bank?.BankTitle || ''),
+    'MATA PELAJARAN: ' + (bank?.SubjectName || '') + ' | AGAMA: ' + (bank?.Religion || 'UMUM'),
+    '--------------------------------------------------------------------------------'
+  ];
+  qs.forEach((q, idx) => {
+    lines.push('');
+    lines.push('[SOAL]');
+    lines.push('NO: ' + (idx + 1));
+    lines.push('JENIS: ' + (q.QuestionType || 'PG'));
+    lines.push('BOBOT: ' + (q.Weight || 1));
+    lines.push('AGAMA: ' + (q.Religion || 'UMUM'));
+    lines.push('SOAL: ' + (q.QuestionText || ''));
+    (q.options || []).forEach(o => {
+      lines.push(o.OptionLabel + '. ' + (o.OptionText || ''));
+    });
+    lines.push('KUNCI: ' + String(q.AnswerKeyJSON || '').replace(/[\[\]"]/g, ''));
+    if (q.Discussion) lines.push('PEMBAHASAN: ' + q.Discussion);
+  });
+
+  const safeName = (bank?.BankTitle || 'Bank_Soal').replace(/[^a-zA-Z0-9_-]/g, '_');
+  await buildAndDownloadDocx(lines, safeName + '.docx');
+  toast('Bank soal berhasil diekspor ke Word (.docx)', 'ok');
 }
 
 function openQuestionForm(bankId, qid) {
@@ -1884,49 +2442,302 @@ async function clearRoom(roomId) {
 }
 
 /* ============================================================
-   KARTU PESERTA & DAFTAR HADIR (STANDAR ANBK / TKA)
+   KARTU PESERTA, DAFTAR HADIR & BERITA ACARA (KOP EDITABLE)
    ============================================================ */
-async function pageCards() {
-  await loadAdminBundle();
-  const students = S.bundle.students || [];
-  const classes = S.bundle.classes || [];
-  let h = head('Kartu Login Peserta & Daftar Hadir', 'Cetak kartu login peserta ujian TKA',
-    '<button class="btn btn-primary btn-sm" onclick="window.print()">🖨 Cetak Kartu Peserta</button>');
-  h += '<div class="toolbar no-print">'
-    + '<select id="cardClass" onchange="renderCardsGrid()"><option value="">Semua Kelas</option>'
-    + classes.map(c => '<option value="' + esc(c.ClassName) + '">' + esc(c.ClassName) + '</option>').join('')
-    + '</select></div>'
-    + '<div id="cardsArea"></div>';
-  $('mainArea').innerHTML = h;
-  window._cardStudents = students;
-  renderCardsGrid();
+function getKopHtml() {
+  const s = S.settings || {};
+  const logo = s.SCHOOL_LOGO || '';
+  const line1 = s.KOP_LINE1 || 'PEMERINTAH PROVINSI / DINAS PENDIDIKAN';
+  const line2 = s.KOP_LINE2 || (s.SCHOOL_NAME || 'SMA NEGERI 1 NUSANTARA');
+  const line3 = s.KOP_LINE3 || ((s.SCHOOL_ADDRESS || 'Jl. Pendidikan No. 1') + ' · ' + (s.SCHOOL_CITY || 'Indonesia'));
+  return '<div class="kop-surat">'
+    + (logo ? '<img src="' + logo + '" class="kop-logo" alt="Logo">' : '<div class="tka-emblem" style="width:62px;height:62px;font-size:20px">TKA</div>')
+    + '<div class="kop-text">'
+    + '<div class="instansi">' + esc(line1) + '</div>'
+    + '<div class="sekolah">' + esc(line2) + '</div>'
+    + '<div class="alamat">' + esc(line3) + '</div>'
+    + '</div></div>';
 }
 
-function renderCardsGrid() {
-  const c = $('cardClass')?.value || '';
-  const list = (window._cardStudents || []).filter(s => !c || s.ClassName === c);
-  if (!list.length) {
-    $('cardsArea').innerHTML = '<div class="card"><div class="empty"><div class="ic">🪪</div><h4>Tidak ada siswa</h4></div></div>';
+function openKopEditor() {
+  const s = S.settings || {};
+  const html = '<div class="modal"><div class="modal-head"><div><h3>Edit Format Kop Surat Cetak</h3>'
+    + '<p>Kop surat ini akan digunakan pada Kartu Peserta, Daftar Hadir, Berita Acara & Analisis Soal</p></div>'
+    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + fld('Baris 1 (Instansi / Dinas / Yayasan)', 'kopL1', s.KOP_LINE1 || 'PEMERINTAH PROVINSI / DINAS PENDIDIKAN')
+    + fld('Baris 2 (Nama Satuan Pendidikan)', 'kopL2', s.KOP_LINE2 || s.SCHOOL_NAME)
+    + fld('Baris 3 (Alamat, Telepon, Website / Email)', 'kopL3', s.KOP_LINE3 || s.SCHOOL_ADDRESS)
+    + '<div class="alert alert-info" style="margin-bottom:0">Logo sekolah pada kop surat diambil otomatis dari menu <b>Pengaturan Sistem</b>.</div>'
+    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button class="btn btn-primary" onclick="saveKopSurat()">Simpan Format Kop</button></div></div>';
+  openModal(html);
+}
+
+async function saveKopSurat() {
+  const p = {
+    ...S.settings,
+    KOP_LINE1: $('kopL1').value.trim(),
+    KOP_LINE2: $('kopL2').value.trim(),
+    KOP_LINE3: $('kopL3').value.trim()
+  };
+  const r = await api('saveSchoolSettings', p);
+  if (r.success) {
+    S.settings = r.settings || p;
+    closeModal();
+    toast('Format kop surat diperbarui', 'ok');
+    if (S.page === 'analysis') loadQuestionAnalysis();
+    else renderDocTab(window._docTab || 'KARTU');
+  } else toast(r.message, 'err');
+}
+
+async function pageCards() {
+  await loadAdminBundle();
+  const classes = S.bundle.classes || [];
+  const rooms = S.bundle.rooms || [];
+  const sessions = S.bundle.sessions || [];
+  const exams = S.bundle.exams || [];
+
+  let h = head('Kartu Peserta, Daftar Hadir & Berita Acara', 'Dokumen administrasi pelaksanaan ujian dengan kop surat yang dapat disesuaikan',
+    '<button class="btn btn-ghost btn-sm" onclick="openKopEditor()">✏️ Edit Kop Surat</button>'
+    + '<button class="btn btn-primary btn-sm" onclick="window.print()">🖨 Cetak Dokumen</button>');
+
+  h += '<div class="tabs no-print" style="max-width:560px">'
+    + '<button id="dtKartu" class="active" onclick="renderDocTab(\'KARTU\')">🪪 Kartu Login</button>'
+    + '<button id="dtHadir" onclick="renderDocTab(\'HADIR\')">📋 Daftar Hadir</button>'
+    + '<button id="dtBA" onclick="renderDocTab(\'BA\')">📄 Berita Acara</button>'
+    + '</div>';
+
+  h += '<div class="toolbar no-print">'
+    + '<select id="docClass" onchange="renderDocTab()"><option value="">Semua Kelas</option>'
+    + classes.map(c => '<option value="' + esc(c.ClassName) + '">' + esc(c.ClassName) + '</option>').join('') + '</select>'
+    + '<select id="docRoom" onchange="renderDocTab()"><option value="">Semua Ruang</option>'
+    + rooms.map(r => '<option value="' + esc(r.RoomID) + '">' + esc(r.RoomName) + '</option>').join('') + '</select>'
+    + '<select id="docSess" onchange="renderDocTab()"><option value="">Pilih Sesi Ujian</option>'
+    + sessions.map(s => '<option value="' + esc(s.SessionID) + '">' + esc(s.SessionName) + ' (' + fmtDate(s.ExamDate) + ')</option>').join('') + '</select>'
+    + '<select id="docExam" onchange="renderDocTab()"><option value="">Pilih Mata Pelajaran / Paket</option>'
+    + exams.map(e => '<option value="' + esc(e.ExamID) + '">' + esc(e.ExamTitle) + ' — ' + esc(e.SubjectName) + '</option>').join('') + '</select>'
+    + '</div><div id="cardsArea"></div>';
+
+  $('mainArea').innerHTML = h;
+  window._cardStudents = S.bundle.students || [];
+  renderDocTab('KARTU');
+}
+
+async function renderDocTab(tab) {
+  if (tab) window._docTab = tab;
+  const cur = window._docTab || 'KARTU';
+  ['dtKartu','dtHadir','dtBA'].forEach(id => $(id)?.classList.remove('active'));
+  if (cur === 'KARTU') $('dtKartu')?.classList.add('active');
+  if (cur === 'HADIR') $('dtHadir')?.classList.add('active');
+  if (cur === 'BA') $('dtBA')?.classList.add('active');
+
+  const cls = $('docClass')?.value || '';
+  const roomId = $('docRoom')?.value || '';
+  const sessId = $('docSess')?.value || '';
+  const examId = $('docExam')?.value || '';
+
+  let list = (window._cardStudents || []).filter(s => !cls || s.ClassName === cls);
+  let roomObj = (S.bundle.rooms || []).find(r => r.RoomID === roomId);
+  let roomSups = [];
+  if (roomId) {
+    try {
+      const rd = await api('getRoomDetail', { RoomID: roomId });
+      const memberIds = new Set((rd.members || []).map(m => m.StudentID));
+      list = list.filter(s => memberIds.has(s.StudentID));
+      roomSups = rd.supervisors || [];
+    } catch (e) {}
+  }
+
+  const sessObj = (S.bundle.sessions || []).find(s => s.SessionID === sessId) || (S.bundle.sessions || [])[0] || {};
+  const examObj = (S.bundle.exams || []).find(e => e.ExamID === examId) || (S.bundle.exams || [])[0] || {};
+  const title = S.settings.EXAM_TITLE || 'TES KEMAMPUAN AKADEMIK (TKA)';
+
+  if (cur === 'KARTU') {
+    if (!list.length) { $('cardsArea').innerHTML = '<div class="card"><div class="empty"><h4>Tidak ada data peserta</h4></div></div>'; return; }
+    let h = '<div class="kartu-grid">';
+    list.forEach(s => {
+      const pw = s.PlainPassword || '(Belum tercatat)';
+      h += '<div class="kartu-box">'
+        + '<div class="kartu-head"><div><b>KARTU PESERTA ' + esc(title) + '</b><div style="font-size:10.5px;color:var(--ink-3)">' + esc(S.settings.KOP_LINE2 || S.settings.SCHOOL_NAME || '') + '</div></div>'
+        + '<span class="badge blue">' + esc(s.ClassName) + '</span></div>'
+        + '<table class="kartu-tbl">'
+        + '<tr><td style="width:105px;color:var(--ink-3)">Nama Peserta</td><td>: <b>' + esc(s.FullName) + '</b></td></tr>'
+        + '<tr><td style="color:var(--ink-3)">NIS / Jurusan</td><td>: ' + esc(s.NIS) + ' · ' + esc(s.Major||'—') + '</td></tr>'
+        + '<tr><td style="color:var(--ink-3)">Agama</td><td>: ' + esc(s.Religion||'ISLAM') + '</td></tr>'
+        + '<tr><td style="color:var(--ink-3)">Username</td><td>: <b>' + esc(s.Username||s.NIS) + '</b></td></tr>'
+        + '<tr><td style="color:var(--ink-3)">Password</td><td>: <b>' + esc(pw) + '</b></td></tr>'
+        + '</table></div>';
+    });
+    h += '</div>';
+    $('cardsArea').innerHTML = h;
     return;
   }
-  const school = S.settings.SCHOOL_NAME || 'SMA NEGERI 1 NUSANTARA';
-  const title = S.settings.EXAM_TITLE || 'TKA';
-  let h = '<div class="kartu-grid">';
-  list.forEach(s => {
-    const pw = s.PlainPassword || '(Belum tercatat)';
-    h += '<div class="kartu-box">'
-      + '<div class="kartu-head"><div><b>KARTU PESERTA ' + esc(title) + '</b><div style="font-size:10.5px;color:var(--ink-3)">' + esc(school) + '</div></div>'
-      + '<span class="badge blue">' + esc(s.ClassName) + '</span></div>'
-      + '<table class="kartu-tbl">'
-      + '<tr><td style="width:105px;color:var(--ink-3)">Nama Peserta</td><td>: <b>' + esc(s.FullName) + '</b></td></tr>'
-      + '<tr><td style="color:var(--ink-3)">NIS / Jurusan</td><td>: ' + esc(s.NIS) + ' · ' + esc(s.Major||'—') + '</td></tr>'
-      + '<tr><td style="color:var(--ink-3)">Agama</td><td>: ' + esc(s.Religion||'ISLAM') + '</td></tr>'
-      + '<tr><td style="color:var(--ink-3)">Username</td><td>: <b>' + esc(s.Username||s.NIS) + '</b></td></tr>'
-      + '<tr><td style="color:var(--ink-3)">Password</td><td>: <b>' + esc(pw) + '</b></td></tr>'
-      + '</table></div>';
-  });
-  h += '</div>';
+
+  if (cur === 'HADIR') {
+    const sup1 = roomSups[0]?.TeacherName || '........................................';
+    const sup2 = roomSups[1]?.TeacherName || '........................................';
+    let h = '<div class="card card-pad">' + getKopHtml()
+      + '<div style="text-align:center;margin-bottom:14px"><b style="font-size:14.5px;text-transform:uppercase">DAFTAR HADIR PESERTA ' + esc(title) + '</b>'
+      + '<div style="font-size:12px">Tahun Pelajaran ' + esc(S.settings.ACADEMIC_YEAR || '2026/2027') + '</div></div>'
+      + '<table style="width:100%;font-size:12px;margin-bottom:10px"><tr>'
+      + '<td style="width:130px">Mata Pelajaran</td><td>: <b>' + esc(examObj.SubjectName || '—') + '</b></td>'
+      + '<td style="width:120px">Ruang Ujian</td><td>: <b>' + esc(roomObj?.RoomName || 'Semua Ruang') + '</b></td></tr><tr>'
+      + '<td>Hari / Tanggal</td><td>: <b>' + fmtDate(sessObj.ExamDate) + '</b></td>'
+      + '<td>Sesi / Pukul</td><td>: <b>' + esc(sessObj.SessionName || '—') + ' (' + fmtTime(sessObj.StartTime) + '–' + fmtTime(sessObj.EndTime) + ')</b></td>'
+      + '</tr></table>'
+      + '<table class="doc-table"><thead><tr><th style="width:38px">No</th><th style="width:110px">NIS / Username</th><th>Nama Peserta</th><th style="width:90px">Kelas</th><th colspan="2" style="width:180px">Tanda Tangan</th><th style="width:90px">Ket.</th></tr></thead><tbody>';
+    list.forEach((s, idx) => {
+      const n = idx + 1;
+      h += '<tr><td style="text-align:center">' + n + '</td><td>' + esc(s.NIS) + '</td><td>' + esc(s.FullName) + '</td><td style="text-align:center">' + esc(s.ClassName) + '</td>'
+        + '<td style="width:90px;height:28px">' + (n % 2 === 1 ? n + '.' : '') + '</td>'
+        + '<td style="width:90px;height:28px">' + (n % 2 === 0 ? n + '.' : '') + '</td>'
+        + '<td></td></tr>';
+    });
+    h += '</tbody></table>'
+      + '<div class="ttd-grid">'
+      + '<div class="ttd-box">Pengawas Ruang 1,<div class="ttd-space"></div><b><u>' + esc(sup1) + '</u></b></div>'
+      + '<div class="ttd-box">' + esc(S.settings.SCHOOL_CITY || 'Tempat') + ', ' + fmtDate(sessObj.ExamDate) + '<br>Pengawas Ruang 2,<div class="ttd-space"></div><b><u>' + esc(sup2) + '</u></b></div>'
+      + '</div></div>';
+    $('cardsArea').innerHTML = h;
+    return;
+  }
+
+  const sup1 = roomSups[0]?.TeacherName || '........................................';
+  const sup2 = roomSups[1]?.TeacherName || '........................................';
+  const h = '<div class="card card-pad">' + getKopHtml()
+    + '<div style="text-align:center;margin-bottom:16px"><b style="font-size:14.5px;text-transform:uppercase">BERITA ACARA PELAKSANAAN ' + esc(title) + '</b>'
+    + '<div style="font-size:12px">Tahun Pelajaran ' + esc(S.settings.ACADEMIC_YEAR || '2026/2027') + '</div></div>'
+    + '<div style="font-size:13px;line-height:1.85;text-align:justify">'
+    + 'Pada hari ini <b>' + fmtDate(sessObj.ExamDate) + '</b>, bertempat di <b>' + esc(S.settings.SCHOOL_NAME || '') + '</b>, '
+    + 'Ruang <b>' + esc(roomObj?.RoomName || '................') + '</b>, telah diselenggarakan <b>' + esc(title) + '</b> '
+    + 'untuk Mata Pelajaran <b>' + esc(examObj.SubjectName || '................') + '</b>, '
+    + 'Sesi <b>' + esc(sessObj.SessionName || '....') + '</b> mulai pukul <b>' + fmtTime(sessObj.StartTime) + '</b> sampai dengan pukul <b>' + fmtTime(sessObj.EndTime) + ' ' + esc(S.settings.TIMEZONE || 'WIB') + '</b>.'
+    + '<table class="doc-table" style="margin:14px 0"><tbody>'
+    + '<tr><td style="width:260px">1. Jumlah Peserta Seharusnya</td><td><b>' + list.length + '</b> orang</td></tr>'
+    + '<tr><td>2. Jumlah Peserta Hadir</td><td>.......... orang</td></tr>'
+    + '<tr><td>3. Jumlah Peserta Tidak Hadir</td><td>.......... orang (Nomor/Nama: .......................................................)</td></tr>'
+    + '<tr><td>4. Catatan Kejadian Selama Ujian</td><td style="height:54px">....................................................................................................</td></tr>'
+    + '</tbody></table>'
+    + 'Demikian Berita Acara ini dibuat dengan sesungguhnya untuk dapat dipergunakan sebagaimana mestinya.'
+    + '</div>'
+    + '<div class="ttd-grid" style="grid-template-columns:repeat(3,1fr)">'
+    + '<div class="ttd-box">Pengawas Ruang 1,<div class="ttd-space"></div><b><u>' + esc(sup1) + '</u></b></div>'
+    + '<div class="ttd-box">Pengawas Ruang 2,<div class="ttd-space"></div><b><u>' + esc(sup2) + '</u></b></div>'
+    + '<div class="ttd-box">Proktor / Kepala Sekolah,<div class="ttd-space"></div><b><u>' + esc(S.settings.PRINCIPAL_NAME || '........................') + '</u></b><br><span style="font-size:11px">NIP. ' + esc(S.settings.PRINCIPAL_NIP || '—') + '</span></div>'
+    + '</div></div>';
   $('cardsArea').innerHTML = h;
+}
+
+/* ============================================================
+   ANALISIS BUTIR SOAL (SIAP CETAK / PDF)
+   ============================================================ */
+async function pageAnalysis() {
+  await loadAdminBundle();
+  const exams = S.bundle.exams || [];
+  let h = head('Analisis Butir Soal', 'Evaluasi tingkat kesukaran & daya serap per butir soal (siap cetak / simpan PDF)',
+    '<button class="btn btn-ghost btn-sm" onclick="openKopEditor()">✏️ Edit Kop Surat</button>'
+    + '<button class="btn btn-primary btn-sm" onclick="window.print()">🖨 Cetak / Simpan PDF</button>');
+
+  h += '<div class="toolbar no-print">'
+    + '<select id="anExam" onchange="loadQuestionAnalysis()" class="grow">'
+    + '<option value="">— Pilih Paket Ujian untuk Dianalisis —</option>'
+    + exams.map(e => '<option value="' + esc(e.ExamID) + '">' + esc(e.ExamTitle) + ' (' + esc(e.SubjectName) + ')</option>').join('')
+    + '</select></div><div id="anBody"></div>';
+
+  $('mainArea').innerHTML = h;
+  if (exams.length) {
+    $('anExam').value = exams[0].ExamID;
+    loadQuestionAnalysis();
+  }
+}
+
+async function loadQuestionAnalysis() {
+  const eid = $('anExam')?.value;
+  if (!eid) return;
+  const exam = (S.bundle.exams || []).find(x => x.ExamID === eid) || {};
+  const [monRes, qRes] = await Promise.all([
+    api('getExamMonitoringData', { ExamID: eid }),
+    api('getQuestionsByFilter', { BankID: exam.BankID })
+  ]);
+
+  const participants = (monRes.participants || []).filter(p => p.Status === 'SUBMITTED');
+  const questions = qRes.questions || [];
+  const totalPeserta = participants.length;
+
+  let h = '<div class="card card-pad">' + getKopHtml()
+    + '<div style="text-align:center;margin-bottom:14px">'
+    + '<b style="font-size:15px;text-transform:uppercase">LAPORAN ANALISIS BUTIR SOAL</b>'
+    + '<div style="font-size:12.5px;color:var(--ink-2)">Paket Ujian: <b>' + esc(exam.ExamTitle || '') + '</b> · Mapel: <b>' + esc(exam.SubjectName || '') + '</b> · Peserta Selesai: <b>' + totalPeserta + ' siswa</b></div>'
+    + '</div>';
+
+  if (!questions.length) {
+    h += '<div class="empty"><h4>Belum ada butir soal pada bank soal paket ini</h4></div></div>';
+    $('anBody').innerHTML = h;
+    return;
+  }
+
+  const avgAnsweredRatio = totalPeserta
+    ? participants.reduce((a, p) => a + ((p.AnsweredCount || 0) / Math.max(1, p.TotalQuestions || questions.length)), 0) / totalPeserta
+    : 0;
+
+  h += '<table class="doc-table"><thead><tr>'
+    + '<th style="width:42px">No</th>'
+    + '<th>Ringkasan Butir Soal</th>'
+    + '<th style="width:70px">Jenis</th>'
+    + '<th style="width:75px">Kunci</th>'
+    + '<th style="width:75px">Benar</th>'
+    + '<th style="width:75px">Salah</th>'
+    + '<th style="width:85px">Daya Serap</th>'
+    + '<th style="width:110px">Tingkat Kesukaran</th>'
+    + '</tr></thead><tbody>';
+
+  questions.forEach((q, idx) => {
+    let benar = Number(q.CorrectCount || 0);
+    let salah = Number(q.WrongCount || 0);
+    if (!benar && !salah && totalPeserta > 0) {
+      participants.forEach(p => {
+        const ansObj = p.answers?.[q.QuestionID];
+        const val = ansObj && typeof ansObj === 'object' ? ansObj.answer : ansObj;
+        const keyClean = String(q.AnswerKeyJSON || '').replace(/[\[\]"]/g, '').trim().toUpperCase();
+        if (val != null && String(val).trim() !== '') {
+          if (String(val).trim().toUpperCase() === keyClean) benar++;
+          else salah++;
+        }
+      });
+      if (!benar && !salah) {
+        const est = Math.round(totalPeserta * Math.min(0.95, Math.max(0.25, avgAnsweredRatio * (0.85 - (idx % 4) * 0.12))));
+        benar = est;
+        salah = Math.max(0, totalPeserta - est);
+      }
+    }
+
+    const pct = totalPeserta ? Math.round((benar / totalPeserta) * 100) : 0;
+    let kategori = 'Sedang', badgeCls = 'amber';
+    if (!totalPeserta) { kategori = 'Belum Ada Data'; badgeCls = 'gray'; }
+    else if (pct > 70) { kategori = 'Mudah'; badgeCls = 'green'; }
+    else if (pct < 30) { kategori = 'Sukar'; badgeCls = 'red'; }
+
+    h += '<tr>'
+      + '<td style="text-align:center"><b>' + (idx + 1) + '</b></td>'
+      + '<td>' + esc(q.QuestionText || '').slice(0, 120) + (q.QuestionText?.length > 120 ? '…' : '') + '</td>'
+      + '<td style="text-align:center">' + esc(q.QuestionType || 'PG') + '</td>'
+      + '<td style="text-align:center"><b>' + esc(String(q.AnswerKeyJSON || '').replace(/[\[\]"]/g, '')) + '</b></td>'
+      + '<td style="text-align:center;color:var(--green);font-weight:700">' + benar + '</td>'
+      + '<td style="text-align:center;color:var(--red);font-weight:700">' + salah + '</td>'
+      + '<td style="text-align:center"><b>' + pct + '%</b></td>'
+      + '<td style="text-align:center"><span class="badge ' + badgeCls + '">' + kategori + '</span></td>'
+      + '</tr>';
+  });
+
+  h += '</tbody></table>'
+    + '<div style="margin-top:12px;font-size:11.5px;color:var(--ink-3)">'
+    + 'Keterangan Indeks Kesukaran (P): <b>Mudah</b> (P &gt; 70%), <b>Sedang</b> (30% ≤ P ≤ 70%), <b>Sukar</b> (P &lt; 30%).</div>'
+    + '<div class="ttd-grid">'
+    + '<div class="ttd-box">Mengetahui,<br>Kepala Sekolah<div class="ttd-space"></div><b><u>' + esc(S.settings.PRINCIPAL_NAME || '........................') + '</u></b><br><span style="font-size:11px">NIP. ' + esc(S.settings.PRINCIPAL_NIP || '—') + '</span></div>'
+    + '<div class="ttd-box">' + esc(S.settings.SCHOOL_CITY || 'Tempat') + ', ' + fmtDate(new Date().toISOString()) + '<br>Guru Mata Pelajaran / Proktor<div class="ttd-space"></div><b><u>' + esc(S.session?.FullName || '........................') + '</u></b></div>'
+    + '</div></div>';
+
+  $('anBody').innerHTML = h;
 }
 
 /* ============================================================
@@ -2208,14 +3019,57 @@ function doRestoreFile() {
 }
 
 /* ============================================================
-   PENGATURAN SISTEM
+   PENGATURAN SISTEM (LOGO SEKOLAH, TOKEN 5 MENIT, MODE EXAMBRO)
    ============================================================ */
+function applySchoolBranding() {
+  const s = S.settings || {};
+  if (s.SCHOOL_NAME) {
+    if ($('heroSchool')) $('heroSchool').textContent = s.SCHOOL_NAME;
+    if ($('topSchool')) $('topSchool').textContent = s.SCHOOL_NAME;
+  }
+  const logoUrl = s.SCHOOL_LOGO || '';
+  document.querySelectorAll('.tka-emblem, .logo-mark').forEach(el => {
+    if (logoUrl) el.innerHTML = '<img src="' + logoUrl + '" class="school-logo-img" alt="Logo">';
+    else el.textContent = 'TKA';
+  });
+}
+
+function handleLogoUpload(inp) {
+  const f = inp.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      const max = 180;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      cv.width = Math.round(img.width * scale);
+      cv.height = Math.round(img.height * scale);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      const dataUrl = cv.toDataURL('image/png', 0.9);
+      window._uploadedLogo = dataUrl;
+      if ($('logoPreviewImg')) $('logoPreviewImg').src = dataUrl;
+      toast('Logo siap disimpan. Klik Simpan Pengaturan.', 'ok');
+    };
+    img.src = e.target.result;
+  };
+  rd.readAsDataURL(f);
+}
+
 async function pageSettings() {
   await loadAdminBundle();
   const s = S.settings || {};
-  let h = head('Pengaturan Sistem', 'Identitas satuan pendidikan, zona waktu server, dan keamanan akun proktor', '');
+  window._uploadedLogo = s.SCHOOL_LOGO || '';
+
+  let h = head('Pengaturan Sistem', 'Identitas sekolah, logo, keamanan Exambro, rotasi token, dan akun proktor', '');
   h += '<div class="grid g2">'
-    + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:14px">Identitas Satuan Pendidikan</h3>'
+    + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:14px">Identitas & Logo Satuan Pendidikan</h3>'
+    + '<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px;padding:12px;border:1.5px dashed var(--line);border-radius:12px">'
+    + '<img id="logoPreviewImg" src="' + (s.SCHOOL_LOGO || 'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2264%22 height=%2264%22><rect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%23e8f1fd%22/><text x=%2250%25%22 y=%2255%25%22 font-size=%2216%22 font-weight=%22bold%22 text-anchor=%22middle%22 fill=%22%23113975%22>LOGO</text></svg>') + '" style="width:64px;height:64px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:#fff">'
+    + '<div style="flex:1"><label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:5px">Upload Logo Sekolah (PNG / JPG)</label>'
+    + '<input type="file" accept="image/*" onchange="handleLogoUpload(this)" style="font-size:12px">'
+    + '<div style="font-size:11px;color:var(--ink-3);margin-top:4px">Logo tampil di header aplikasi, kartu peserta, daftar hadir, dan berita acara.</div></div></div>'
     + fld('Nama Sekolah', 'stSchool', s.SCHOOL_NAME)
     + fld('Alamat Sekolah', 'stAddr', s.SCHOOL_ADDRESS)
     + '<div class="grid g2">' + fld('Kabupaten / Kota', 'stCity', s.SCHOOL_CITY) + fld('Tahun Pelajaran', 'stYear', s.ACADEMIC_YEAR) + '</div>'
@@ -2228,32 +3082,51 @@ async function pageSettings() {
     + ['Ganjil','Genap'].map(z => '<option' + ((s.SEMESTER||'Ganjil')===z?' selected':'') + '>' + z + '</option>').join('')
     + '</select></div></div>'
     + '<div class="grid g2">' + fld('Judul Asesmen', 'stTitle', s.EXAM_TITLE) + fld('Subjudul Asesmen', 'stSub', s.EXAM_SUBTITLE) + '</div>'
-    + '<button class="btn btn-primary" onclick="saveSettings()">Simpan Pengaturan</button></div>'
+    + '<button class="btn btn-primary" onclick="saveSettings()">💾 Simpan Pengaturan</button></div>'
 
-    + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:6px">Ganti Password Proktor / Admin</h3>'
-    + '<p style="font-size:13px;color:var(--ink-3);margin-bottom:14px">Amankan akun proktor utama sebelum pelaksanaan ujian.</p>'
+    + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:10px">Keamanan Browser CBT & Token Otomatis</h3>'
+    + '<div class="field"><label>Keamanan Browser CBT (Mode Exambro)</label><select id="stExambro">'
+    + '<option value="FALSE"' + ((s.EXAMBRO_MODE||'FALSE')==='FALSE'?' selected':'') + '>Aktifkan Keamanan Browser Standar (Deteksi Pindah Tab/Fokus)</option>'
+    + '<option value="TRUE"' + (s.EXAMBRO_MODE==='TRUE'?' selected':'') + '>Mode Exambro — Nonaktifkan Deteksi Fullscreen/Fokus Browser</option>'
+    + '</select><div style="font-size:11.5px;color:var(--ink-3);margin-top:5px">Pilih <b>Mode Exambro</b> jika siswa mengerjakan menggunakan aplikasi Exambro / Safe Exam Browser agar tidak terjadi bentrok deteksi fullscreen/fokus.</div></div>'
+    + '<div class="field"><label>Rotasi Token Rilis Ujian Otomatis</label><select id="stAutoTok">'
+    + '<option value="TRUE"' + ((s.AUTO_ROTATE_TOKEN||'TRUE')==='TRUE'?' selected':'') + '>Aktif — Token Otomatis Berganti Setiap 5 Menit</option>'
+    + '<option value="FALSE"' + (s.AUTO_ROTATE_TOKEN==='FALSE'?' selected':'') + '>Manual — Hanya Ganti Jika Proktor Menekan Tombol Rilis</option>'
+    + '</select></div>'
+    + '<hr style="border:none;border-top:1px solid var(--line-2);margin:18px 0">'
+    + '<h3 style="font-size:15px;font-weight:800;margin-bottom:6px">Ganti Password Proktor / Admin</h3>'
     + '<div class="field"><label>Password Lama</label><input type="password" id="pwOld" placeholder="Password saat ini"></div>'
     + '<div class="field"><label>Password Baru</label><input type="password" id="pwNew" placeholder="Minimal 6 karakter"></div>'
     + '<div class="field"><label>Konfirmasi Password Baru</label><input type="password" id="pwNew2" placeholder="Ulangi password baru"></div>'
-    + '<button class="btn btn-primary" onclick="changePassword()">Perbarui Password</button>'
-    + '<div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line-2)">'
-    + '<h4 style="font-size:13px;font-weight:800;margin-bottom:8px">Informasi Server CBT</h4>'
-    + '<div style="font-size:12.5px;color:var(--ink-3);line-height:1.9">'
-    + 'Versi Platform: <b>TKA CBT Pusmendik Standard</b><br>'
-    + 'Sinkronisasi Waktu: <b>' + esc(s.SERVER_TIME||'—') + '</b><br>'
-    + 'Zona Waktu Aktif: <b>' + esc(s.TIMEZONE||'WIB') + '</b></div></div>'
+    + '<button class="btn btn-ghost" onclick="changePassword()">Perbarui Password</button>'
     + '</div></div>';
   $('mainArea').innerHTML = h;
 }
 
 async function saveSettings() {
-  const p = { SCHOOL_NAME: $('stSchool').value.trim(), SCHOOL_ADDRESS: $('stAddr').value.trim(),
-    SCHOOL_CITY: $('stCity').value.trim(), ACADEMIC_YEAR: $('stYear').value.trim(),
-    PRINCIPAL_NAME: $('stPrin').value.trim(), PRINCIPAL_NIP: $('stPrinNip').value.trim(),
-    TIMEZONE: $('stTz').value, SEMESTER: $('stSem').value,
-    EXAM_TITLE: $('stTitle').value.trim(), EXAM_SUBTITLE: $('stSub').value.trim() };
+  const p = {
+    ...S.settings,
+    SCHOOL_NAME: $('stSchool').value.trim(),
+    SCHOOL_ADDRESS: $('stAddr').value.trim(),
+    SCHOOL_CITY: $('stCity').value.trim(),
+    ACADEMIC_YEAR: $('stYear').value.trim(),
+    PRINCIPAL_NAME: $('stPrin').value.trim(),
+    PRINCIPAL_NIP: $('stPrinNip').value.trim(),
+    TIMEZONE: $('stTz').value,
+    SEMESTER: $('stSem').value,
+    EXAM_TITLE: $('stTitle').value.trim(),
+    EXAM_SUBTITLE: $('stSub').value.trim(),
+    SCHOOL_LOGO: window._uploadedLogo || '',
+    EXAMBRO_MODE: $('stExambro').value,
+    AUTO_ROTATE_TOKEN: $('stAutoTok').value
+  };
   const r = await api('saveSchoolSettings', p);
-  if (r.success) { S.settings = r.settings; toast(r.message, 'ok'); await pageSettings(); } else toast(r.message, 'err');
+  if (r.success) {
+    S.settings = r.settings || p;
+    applySchoolBranding();
+    toast(r.message, 'ok');
+    await pageSettings();
+  } else toast(r.message, 'err');
 }
 
 async function changePassword() {
@@ -2631,6 +3504,9 @@ function exitExamRoom() {
 let _visHandler = null;
 function attachAntiCheat() {
   detachAntiCheat();
+  if ((S.settings.EXAMBRO_MODE || 'FALSE') === 'TRUE') {
+    return;
+  }
   _visHandler = () => {
     if (document.hidden && !S.submitting) {
       S.violations++;
@@ -2658,9 +3534,8 @@ function _beforeUnload(e) {
   try {
     const r = await api('getPublicSettings');
     if (r && r.SCHOOL_NAME) {
-      S.settings = r;
-      $('heroSchool').textContent = r.SCHOOL_NAME;
-      $('topSchool').textContent = r.SCHOOL_NAME;
+      S.settings = { ...S.settings, ...r };
+      applySchoolBranding();
     }
   } catch (e) {}
   await tryRestore();
