@@ -51,10 +51,10 @@ button{cursor:pointer;border:none;background:none}
 .tka-step b{display:block;font-size:13.5px;margin-bottom:2px}
 .tka-step span{font-size:12.5px;color:#bfdbfe}
 
-.login-card{background:var(--white);border-radius:20px;padding:34px 32px;box-shadow:0 24px 50px rgba(7,26,56,.35);width:100%;max-width:430px;justify-self:center}
+.login-card{background:var(--white);border-radius:20px;padding:34px 32px;box-shadow:0 24px 50px rgba(7,26,56,.35);width:100%;max-width:430px;justify-self:center;position:relative;z-index:5}
 .login-card h2{font-size:23px;font-weight:800;letter-spacing:-.5px;color:var(--navy-900);margin-bottom:4px}
 .login-card .sub{color:var(--ink-3);font-size:13px;margin-bottom:20px}
-.tabs{display:flex;background:var(--line-2);border-radius:10px;padding:4px;margin-bottom:20px;border:1px solid var(--line)}
+.tabs{display:flex;background:var(--line-2);border-radius:10px;padding:4px;margin-bottom:20px;border:1px solid var(--line);position:relative;z-index:5}
 .tabs button{flex:1;padding:9px;border-radius:8px;font-weight:700;font-size:13px;color:var(--ink-3);transition:.15s}
 .tabs button.active{background:var(--navy-800);color:#fff;box-shadow:var(--sh-sm)}
 .field{margin-bottom:14px}
@@ -357,8 +357,8 @@ tbody tr:last-child td{border-bottom:none}
       <p class="sub">Silakan login menggunakan akun peserta atau guru/proktor.</p>
 
       <div class="tabs">
-        <button id="tabSiswa" class="active" onclick="switchLoginTab('SISWA')">Peserta Ujian</button>
-        <button id="tabGuru" onclick="switchLoginTab('GURU')">Proktor / Admin</button>
+        <button type="button" id="tabSiswa" class="active" onclick="switchLoginTab('SISWA')">Peserta Ujian</button>
+        <button type="button" id="tabGuru" onclick="switchLoginTab('GURU')">Proktor / Admin</button>
       </div>
 
       <div id="loginAlert"></div>
@@ -388,7 +388,7 @@ tbody tr:last-child td{border-bottom:none}
 <!-- ================= APP SHELL ================= -->
 <div id="appShell">
   <div class="topbar">
-    <button class="x-btn no-print" onclick="toggleSidebar()" style="display:none;color:#fff" id="burger">☰</button>
+    <button type="button" class="x-btn no-print" onclick="toggleSidebar()" style="display:none;color:#fff" id="burger">☰</button>
     <div class="logo">
       <div class="logo-mark">TKA</div>
       <div><b id="topSchool">SMA NEGERI 1 NUSANTARA</b><span id="topSub">TKA · CBT System</span></div>
@@ -399,7 +399,7 @@ tbody tr:last-child td{border-bottom:none}
       <div class="av" id="userAv">A</div>
       <div><div class="nm" id="userName">Administrator</div><div class="rl" id="userRole">Proktor</div></div>
     </div>
-    <button class="btn btn-logout btn-sm no-print" onclick="doLogout()">Keluar</button>
+    <button type="button" class="btn btn-logout btn-sm no-print" onclick="doLogout()">Keluar</button>
   </div>
 
   <div class="layout">
@@ -422,15 +422,15 @@ tbody tr:last-child td{border-bottom:none}
     <div class="timer" id="erTimer">
       <div><div class="lbl">Sisa Waktu</div><div class="val" id="erTime">00:00:00</div></div>
     </div>
-    <button class="btn btn-danger btn-sm" onclick="confirmFinish()">Selesai Ujian</button>
+    <button type="button" class="btn btn-danger btn-sm" onclick="confirmFinish()">Selesai Ujian</button>
   </div>
 
   <div class="anbk-subbar">
     <div class="font-ctrl">
       <span>Ukuran Huruf Soal:</span>
-      <button id="fsSm" onclick="setQFont(14,'fsSm')">A-</button>
-      <button id="fsMd" class="active" onclick="setQFont(16,'fsMd')">A</button>
-      <button id="fsLg" onclick="setQFont(19,'fsLg')">A+</button>
+      <button type="button" id="fsSm" onclick="setQFont(14,'fsSm')">A-</button>
+      <button type="button" id="fsMd" class="active" onclick="setQFont(16,'fsMd')">A</button>
+      <button type="button" id="fsLg" onclick="setQFont(19,'fsLg')">A+</button>
     </div>
     <div style="font-size:12px;font-weight:700;color:var(--navy-800)" id="erStudentTop">Peserta</div>
   </div>
@@ -489,7 +489,7 @@ async function api(action, ...args) {
 }
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'''}[c]));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials = n => (n || '?').trim().split(/\s+/).slice(0,2).map(w => w[0]).join('').toUpperCase();
 
 function toast(msg, type) {
@@ -530,7 +530,6 @@ function hms(sec) {
   return pad(Math.floor(sec/3600)) + ':' + pad(Math.floor(sec%3600/60)) + ':' + pad(sec%60);
 }
 
-// Jam real-time header
 setInterval(() => {
   const now = new Date().toLocaleTimeString('id-ID', { hour12: false });
   if ($('loginClock')) $('loginClock').textContent = now;
@@ -636,9 +635,6 @@ async function enterApp() {
 
 function toggleSidebar() { $('sidebar').classList.toggle('open'); }
 
-/* ============================================================
-   ADMIN — BUNDLE & NAVIGASI
-   ============================================================ */
 async function loadAdminBundle() {
   const r = await api('getTeacherDashboardBundle');
   if (!r.success) { toast(r.message || 'Gagal memuat data', 'err'); return; }
@@ -681,7 +677,7 @@ function renderSidebar() {
   NAV.forEach(grp => {
     h += '<div class="nav-group"><div class="lbl">' + grp.g + '</div>';
     grp.items.forEach(it => {
-      h += '<button class="nav-item' + (S.page === it.id ? ' active' : '') + '" onclick="navigate(\'' + it.id + '\')">'
+      h += '<button type="button" class="nav-item' + (S.page === it.id ? ' active' : '') + '" onclick="navigate(\'' + it.id + '\')">'
          + '<span class="ic">' + it.ic + '</span>' + it.t + '</button>';
     });
     h += '</div>';
@@ -736,9 +732,6 @@ function fld(label, id, val, type, ph) {
     + '" value="' + esc(val||'') + '" placeholder="' + esc(ph||'') + '"></div>';
 }
 
-/* ============================================================
-   DASHBOARD — STATUS TES & TOKEN RILIS ALA ANBK / TKA
-   ============================================================ */
 async function pageDashboard() {
   await loadAdminBundle();
   const st = S.bundle.stats || {};
@@ -747,8 +740,8 @@ async function pageDashboard() {
   const activeSess = sessions.find(s => s.Status === 'Aktif') || sessions[0];
 
   let h = head('Status Tes & Token Rilis', 'Panel Kontrol Proktor ' + (S.settings.EXAM_TITLE || 'TKA'),
-    '<button class="btn btn-ghost btn-sm" onclick="navigate(\'cards\')">🪪 Kartu Peserta</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="navigate(\'sessions\')">+ Atur Sesi Ujian</button>');
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="navigate(\'cards\')">🪪 Kartu Peserta</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="navigate(\'sessions\')">+ Atur Sesi Ujian</button>');
 
   if (activeSess) {
     if ((S.settings.AUTO_ROTATE_TOKEN || 'TRUE') === 'TRUE') {
@@ -765,7 +758,7 @@ async function pageDashboard() {
       + '<div style="display:flex;align-items:center;gap:12px">'
       + '<div><div style="font-size:10px;text-transform:uppercase;color:#bae6fd;font-weight:700;margin-bottom:3px">TOKEN RILIS UJIAN</div>'
       + '<div class="token-code" id="dashToken">' + esc(activeSess.Token || 'TANPA TOKEN') + '</div></div>'
-      + '<button class="btn btn-warning btn-sm" onclick="refreshToken(\'' + activeSess.SessionID + '\')">↻ Rilis Token Baru</button>'
+      + '<button type="button" class="btn btn-warning btn-sm" onclick="refreshToken(\'' + activeSess.SessionID + '\')">↻ Rilis Token Baru</button>'
       + '</div></div>';
   }
 
@@ -778,10 +771,10 @@ async function pageDashboard() {
 
   h += '<div class="grid g2">';
   h += '<div class="card"><div class="card-head"><div><h3>Jadwal Sesi Ujian</h3><p>Pengaturan sesi, mapel & peserta aktif</p></div>'
-     + '<button class="btn btn-ghost btn-xs" onclick="navigate(\'sessions\')">Kelola Sesi</button></div>';
+     + '<button type="button" class="btn btn-ghost btn-xs" onclick="navigate(\'sessions\')">Kelola Sesi</button></div>';
   if (!sessions.length) {
     h += '<div class="empty"><div class="ic">🗓</div><h4>Belum ada sesi ujian</h4><p>Buat sesi ujian untuk mengatur waktu, mapel, dan siswa aktif.</p>'
-       + '<button class="btn btn-primary btn-sm" onclick="navigate(\'sessions\')">Buat Sesi</button></div>';
+       + '<button type="button" class="btn btn-primary btn-sm" onclick="navigate(\'sessions\')">Buat Sesi</button></div>';
   } else {
     h += '<div class="tbl-wrap"><table><thead><tr><th>Sesi</th><th>Tanggal & Jam</th><th>Mode</th><th>Token</th><th>Status</th></tr></thead><tbody>';
     sessions.slice(0,6).forEach(s => {
@@ -795,10 +788,10 @@ async function pageDashboard() {
   h += '</div>';
 
   h += '<div class="card"><div class="card-head"><div><h3>Paket Ujian</h3><p>Status aktivasi mata pelajaran</p></div>'
-     + '<button class="btn btn-ghost btn-xs" onclick="navigate(\'exams\')">Kelola Ujian</button></div>';
+     + '<button type="button" class="btn btn-ghost btn-xs" onclick="navigate(\'exams\')">Kelola Ujian</button></div>';
   if (!exams.length) {
     h += '<div class="empty"><div class="ic">📝</div><h4>Belum ada paket ujian</h4><p>Buat paket ujian dari bank soal yang tersedia.</p>'
-       + '<button class="btn btn-primary btn-sm" onclick="navigate(\'exams\')">Buat Paket Ujian</button></div>';
+       + '<button type="button" class="btn btn-primary btn-sm" onclick="navigate(\'exams\')">Buat Paket Ujian</button></div>';
   } else {
     h += '<div class="tbl-wrap"><table><thead><tr><th>Paket Ujian</th><th>Mapel</th><th>Soal</th><th>Status</th></tr></thead><tbody>';
     exams.slice(0,6).forEach(e => {
@@ -864,18 +857,15 @@ async function refreshToken(sid) {
   } else toast(r.message, 'err');
 }
 
-/* ============================================================
-   DATA SISWA (NIS, USERNAME, PASSWORD, KELAS, JURUSAN, AGAMA)
-   ============================================================ */
 async function pageStudents() {
   await loadAdminBundle();
   const students = S.bundle.students || [];
   const classes = S.bundle.classes || [];
 
   let h = head('Biodata Siswa', students.length + ' peserta terdaftar',
-    '<button class="btn btn-ghost btn-sm" onclick="downloadStudentTemplate()">⬇ Template Excel</button>'
-    + '<button class="btn btn-ghost btn-sm" onclick="openImportStudents()">⬆ Import Siswa</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="openStudentForm()">+ Tambah Siswa</button>');
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="downloadStudentTemplate()">⬇ Template Excel</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="openImportStudents()">⬆ Import Siswa</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="openStudentForm()">+ Tambah Siswa</button>');
 
   h += '<div class="toolbar">'
     + '<input class="grow" id="fStu" placeholder="Cari nama, NIS, atau username…" oninput="filterStudents()">'
@@ -908,7 +898,7 @@ function filterStudents() {
   if (!list.length) {
     b.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="ic">👥</div><h4>Data siswa tidak ditemukan</h4>'
       + '<p>Tambahkan siswa secara manual atau gunakan fitur Import Excel/CSV.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openImportStudents()">Import Data Siswa</button></div></td></tr>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openImportStudents()">Import Data Siswa</button></div></td></tr>';
     return;
   }
   b.innerHTML = list.map(s => {
@@ -920,9 +910,9 @@ function filterStudents() {
       + '<td style="color:var(--ink-2)">' + esc(s.Username||s.NIS) + '</td>'
       + '<td>' + pw + '</td>'
       + '<td style="text-align:right;white-space:nowrap">'
-      + '<button class="btn btn-ghost btn-xs" onclick="openStudentForm(\'' + s.StudentID + '\')">Edit</button> '
-      + '<button class="btn btn-ghost btn-xs" onclick="resetStudentLogin(\'' + s.StudentID + '\',\'' + esc(s.FullName).replace(/'/g,"\\'") + '\')">Reset Login</button> '
-      + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delStudent(\'' + s.StudentID + '\')">Hapus</button>'
+      + '<button type="button" class="btn btn-ghost btn-xs" onclick="openStudentForm(\'' + s.StudentID + '\')">Edit</button> '
+      + '<button type="button" class="btn btn-ghost btn-xs" onclick="resetStudentLogin(\'' + s.StudentID + '\',\'' + esc(s.FullName).replace(/'/g,"\\'") + '\')">Reset Login</button> '
+      + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delStudent(\'' + s.StudentID + '\')">Hapus</button>'
       + '</td></tr>';
   }).join('');
 }
@@ -945,7 +935,7 @@ function openStudentForm(id) {
   const classes = S.bundle.classes || [];
   const rels = ['ISLAM','KRISTEN','KATOLIK','HINDU','BUDDHA','KONGHUCU'];
   const html = '<div class="modal"><div class="modal-head"><div><h3>' + (s?'Edit':'Tambah') + ' Biodata Siswa</h3>'
-    + '<p>Lengkapi identitas, jurusan, agama, dan akun login</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Lengkapi identitas, jurusan, agama, dan akun login</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div class="grid g2">'
     + fld('NIS', 'sfNIS', s?.NIS, 'text', 'Nomor Induk Siswa')
@@ -964,8 +954,8 @@ function openStudentForm(id) {
     + fld('Username Login', 'sfUser', s?.Username, 'text', 'Kosongkan = sama dengan NIS')
     + '</div>'
     + fld('Password Login', 'sfPass', s?.PlainPassword || '', 'text', s ? 'Isi untuk mencatat/mengubah password' : 'Kosongkan = 123456')
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveStudent(\'' + (id||'') + '\')">Simpan Siswa</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveStudent(\'' + (id||'') + '\')">Simpan Siswa</button></div></div>';
   openModal(html);
 }
 
@@ -1009,7 +999,7 @@ async function resetStudentLogin(id, name) {
 
 function openImportStudents() {
   const html = '<div class="modal wide"><div class="modal-head"><div><h3>Import Data Siswa</h3>'
-    + '<p>Unggah file Excel (.xlsx / .xls) atau CSV</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Unggah file Excel (.xlsx / .xls) atau CSV</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div class="alert alert-info">Kolom wajib & opsional: <b>nis, nama, username, password, kelas, jurusan, agama</b>. '
     + 'Kelas yang belum terdaftar akan otomatis dibuatkan oleh sistem.</div>'
@@ -1017,8 +1007,8 @@ function openImportStudents() {
     + '<input id="impPass" value="123456"></div>'
     + '<div class="field"><label>Pilih File Excel / CSV</label><input type="file" id="impFile" accept=".xlsx,.xls,.csv" onchange="previewImport()"></div>'
     + '<div id="impPreview"></div>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" id="impBtn" onclick="doImportStudents()" disabled>Import Sekarang</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" id="impBtn" onclick="doImportStudents()" disabled>Import Sekarang</button></div></div>';
   openModal(html);
   window._impRows = null;
 }
@@ -1072,23 +1062,20 @@ async function doImportStudents() {
   else { toast(r.message, 'err'); btn.disabled = false; btn.textContent = 'Import Sekarang'; }
 }
 
-/* ============================================================
-   DATA GURU (TERPISAH DARI PENGAWAS + TEMPLATE & IMPORT)
-   ============================================================ */
 async function pageTeachers() {
   await loadAdminBundle();
   const list = (S.bundle.teachers || []).filter(t => t.RoleType !== 'PENGAWAS');
   let h = head('Data Guru Pengampu', list.length + ' guru terdaftar',
-    '<button class="btn btn-ghost btn-sm" onclick="downloadTeacherTemplate(\'GURU\')">⬇ Template Guru</button>'
-    + '<button class="btn btn-ghost btn-sm" onclick="openImportTeachers(\'GURU\')">⬆ Import Guru</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="openTeacherForm(null,\'GURU\')">+ Tambah Guru</button>');
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="downloadTeacherTemplate(\'GURU\')">⬇ Template Guru</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="openImportTeachers(\'GURU\')">⬆ Import Guru</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="openTeacherForm(null,\'GURU\')">+ Tambah Guru</button>');
   h += '<div class="card"><div class="tbl-wrap"><table><thead><tr>'
     + '<th>NIP / NUPTK</th><th>Nama Lengkap & Gelar</th><th>Username</th><th>Mapel Diampu</th><th>No. HP / WA</th><th style="text-align:right">Aksi</th>'
     + '</tr></thead><tbody>';
   if (!list.length) {
     h += '<tr><td colspan="6"><div class="empty"><div class="ic">🎓</div><h4>Belum ada data guru</h4>'
       + '<p>Unduh template Excel atau tambahkan data guru pengampu mata pelajaran secara manual.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openImportTeachers(\'GURU\')">Import Data Guru</button></div></td></tr>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openImportTeachers(\'GURU\')">Import Data Guru</button></div></td></tr>';
   } else {
     list.forEach(t => {
       h += '<tr><td>' + esc(t.NIP||'—') + '</td><td><b>' + esc(t.FullName) + '</b></td>'
@@ -1096,8 +1083,8 @@ async function pageTeachers() {
         + '<td><span class="badge blue">' + esc(t.SubjectIDs||'UMUM') + '</span></td>'
         + '<td>' + esc(t.Phone||'—') + '</td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-ghost btn-xs" onclick="openTeacherForm(\'' + t.TeacherID + '\',\'GURU\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delTeacher(\'' + t.TeacherID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openTeacherForm(\'' + t.TeacherID + '\',\'GURU\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delTeacher(\'' + t.TeacherID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -1127,7 +1114,7 @@ function openTeacherForm(id, kind) {
   const isSup = (kind || t?.RoleType) === 'PENGAWAS';
   const html = '<div class="modal"><div class="modal-head"><div><h3>' + (t?'Edit':'Tambah') + (isSup ? ' Data Pengawas Ujian' : ' Data Guru') + '</h3>'
     + '<p>' + (isSup ? 'Identitas pengawas ruang ujian (terpisah dari data guru)' : 'Identitas guru pengampu & penyusun bank soal') + '</p></div>'
-    + '<button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body"><div class="grid g2">'
     + fld('NIP / NUPTK', 'tfNIP', t?.NIP)
     + fld('Nama Lengkap & Gelar', 'tfName', t?.FullName)
@@ -1142,8 +1129,8 @@ function openTeacherForm(id, kind) {
           + '<option value="FALSE"' + (t?.IsSupervisor!=='TRUE'?' selected':'') + '>Hanya Guru Pengampu</option>'
           + '<option value="TRUE"' + (t?.IsSupervisor==='TRUE'?' selected':'') + '>Juga Dapat Menjadi Pengawas</option></select></div>')
     + '<input type="hidden" id="tfRoleType" value="' + (isSup ? 'PENGAWAS' : 'GURU') + '">'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveTeacher(\'' + (id||'') + '\')">Simpan</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveTeacher(\'' + (id||'') + '\')">Simpan</button></div></div>';
   openModal(html);
 }
 
@@ -1182,13 +1169,13 @@ async function delTeacher(id) {
 function openImportTeachers(kind) {
   const isSup = kind === 'PENGAWAS';
   const html = '<div class="modal wide"><div class="modal-head"><div><h3>Import Data ' + (isSup ? 'Pengawas Ujian' : 'Guru') + '</h3>'
-    + '<p>Unggah file Excel (.xlsx / .xls) atau CSV sesuai template</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Unggah file Excel (.xlsx / .xls) atau CSV sesuai template</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div class="alert alert-info">Kolom yang dibaca: ' + (isSup ? '<b>nip, nama, jabatan / asal_instansi, no_hp</b>' : '<b>nip, nama, username, mapel, no_hp</b>') + '.</div>'
     + '<div class="field"><label>Pilih File Excel / CSV</label><input type="file" id="impTeacherFile" accept=".xlsx,.xls,.csv" onchange="previewImportTeachers(\'' + kind + '\')"></div>'
     + '<div id="impTeacherPreview"></div>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" id="impTeacherBtn" onclick="doImportTeachers(\'' + kind + '\')" disabled>Import Sekarang</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" id="impTeacherBtn" onclick="doImportTeachers(\'' + kind + '\')" disabled>Import Sekarang</button></div></div>';
   openModal(html);
   window._impTeacherRows = null;
 }
@@ -1246,9 +1233,6 @@ async function doImportTeachers(kind) {
   else await pageTeachers();
 }
 
-/* ============================================================
-   DATA PENGAWAS & AKTIVASI CEPAT PER RUANG, JAM & SESI
-   ============================================================ */
 function getSupervisorSchedules() {
   try { return JSON.parse(S.settings.SUPERVISOR_SCHEDULES || '[]'); } catch (e) { return []; }
 }
@@ -1263,13 +1247,13 @@ async function pageSupervisors() {
   window._teachers = allT;
 
   let h = head('Data Pengawas & Penugasan Ruang/Sesi', 'Kelola daftar pengawas terpisah dan aktifkan tugas mengawas per ruang, sesi, dan jam',
-    '<button class="btn btn-ghost btn-sm" onclick="downloadTeacherTemplate(\'PENGAWAS\')">⬇ Template Pengawas</button>'
-    + '<button class="btn btn-ghost btn-sm" onclick="openImportTeachers(\'PENGAWAS\')">⬆ Import Pengawas</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="openTeacherForm(null,\'PENGAWAS\')">+ Tambah Pengawas</button>');
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="downloadTeacherTemplate(\'PENGAWAS\')">⬇ Template Pengawas</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="openImportTeachers(\'PENGAWAS\')">⬆ Import Pengawas</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="openTeacherForm(null,\'PENGAWAS\')">+ Tambah Pengawas</button>');
 
   h += '<div class="card" style="margin-bottom:18px"><div class="card-head"><div><h3>Aktivasi Cepat Pengawas per Ruang, Sesi & Jam</h3>'
     + '<p>Pilih sesi, jam, dan pengawas untuk setiap ruang lalu klik Aktifkan</p></div>'
-    + '<button class="btn btn-primary btn-sm" onclick="saveAllSupervisorSchedules()">💾 Simpan & Aktifkan Semua Jadwal</button></div>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="saveAllSupervisorSchedules()">💾 Simpan & Aktifkan Semua Jadwal</button></div>'
     + '<div class="card-pad">';
 
   if (!rooms.length || !sessions.length || !sups.length) {
@@ -1311,8 +1295,8 @@ async function pageSupervisors() {
       h += '<tr><td>' + esc(p.NIP||'—') + '</td><td><b>' + esc(p.FullName) + '</b></td>'
         + '<td>' + esc(p.Username||'Pengawas Ruang') + '</td><td>' + esc(p.Phone||'—') + '</td>'
         + '<td style="text-align:right">'
-        + '<button class="btn btn-ghost btn-xs" onclick="openTeacherForm(\'' + p.TeacherID + '\',\'PENGAWAS\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delTeacher(\'' + p.TeacherID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openTeacherForm(\'' + p.TeacherID + '\',\'PENGAWAS\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delTeacher(\'' + p.TeacherID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -1356,29 +1340,26 @@ async function saveAllSupervisorSchedules() {
   } else toast(r.message || 'Gagal menyimpan jadwal', 'err');
 }
 
-/* ============================================================
-   KELAS & JURUSAN
-   ============================================================ */
 async function pageClasses() {
   await loadAdminBundle();
   const list = S.bundle.classes || [];
   let h = head('Kelas & Jurusan', list.length + ' rombongan belajar',
-    '<button class="btn btn-primary btn-sm" onclick="openClassForm()">+ Tambah Kelas</button>');
+    '<button type="button" class="btn btn-primary btn-sm" onclick="openClassForm()">+ Tambah Kelas</button>');
   h += '<div class="card"><div class="tbl-wrap"><table><thead><tr>'
     + '<th>Nama Kelas</th><th>Tingkat</th><th>Jurusan</th><th>Jumlah Siswa</th><th style="text-align:right">Aksi</th>'
     + '</tr></thead><tbody>';
   if (!list.length) {
     h += '<tr><td colspan="5"><div class="empty"><div class="ic">🏫</div><h4>Belum ada kelas</h4>'
       + '<p>Buat kelas terlebih dahulu sebelum menambahkan siswa.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openClassForm()">Tambah Kelas</button></div></td></tr>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openClassForm()">Tambah Kelas</button></div></td></tr>';
   } else {
     list.forEach(c => {
       const n = (S.bundle.students||[]).filter(s => s.ClassID === c.ClassID).length;
       h += '<tr><td><b>' + esc(c.ClassName) + '</b></td><td>Tingkat ' + esc(c.GradeLevel) + '</td>'
         + '<td>' + esc(c.Major||'—') + '</td><td><span class="badge blue">' + n + ' siswa</span></td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-ghost btn-xs" onclick="openClassForm(\'' + c.ClassID + '\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delClass(\'' + c.ClassID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openClassForm(\'' + c.ClassID + '\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delClass(\'' + c.ClassID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -1390,12 +1371,12 @@ async function pageClasses() {
 function openClassForm(id) {
   const c = id ? (window._classes||[]).find(x => x.ClassID === id) : null;
   const html = '<div class="modal"><div class="modal-head"><div><h3>' + (c?'Edit':'Tambah') + ' Kelas</h3></div>'
-    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + '<button type="button" class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
     + '<div class="grid g2">' + fld('Nama Kelas', 'cfName', c?.ClassName, 'text', 'mis. XII-IPA-1')
     + fld('Tingkat', 'cfGrade', c?.GradeLevel, 'text', 'mis. 10 / 11 / 12') + '</div>'
     + fld('Jurusan', 'cfMajor', c?.Major, 'text', 'mis. IPA / IPS / UMUM')
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveClass(\'' + (id||'') + '\')">Simpan</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveClass(\'' + (id||'') + '\')">Simpan</button></div></div>';
   openModal(html);
 }
 
@@ -1412,31 +1393,28 @@ async function delClass(id) {
   if (r.success) { toast(r.message, 'ok'); await pageClasses(); } else toast(r.message, 'err');
 }
 
-/* ============================================================
-   MATA PELAJARAN + IMPORT MAPEL
-   ============================================================ */
 async function pageSubjects() {
   await loadAdminBundle();
   const list = S.bundle.subjects || [];
   let h = head('Mata Pelajaran', list.length + ' mata pelajaran',
-    '<button class="btn btn-ghost btn-sm" onclick="downloadSubjectTemplate()">⬇ Template Mapel</button>'
-    + '<button class="btn btn-ghost btn-sm" onclick="openImportSubjects()">⬆ Import Mapel</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="openSubjectForm()">+ Tambah Mapel</button>');
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="downloadSubjectTemplate()">⬇ Template Mapel</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="openImportSubjects()">⬆ Import Mapel</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="openSubjectForm()">+ Tambah Mapel</button>');
   h += '<div class="card"><div class="tbl-wrap"><table><thead><tr>'
     + '<th>Kode Mapel</th><th>Nama Mata Pelajaran</th><th>Jumlah Bank Soal</th><th style="text-align:right">Aksi</th>'
     + '</tr></thead><tbody>';
   if (!list.length) {
     h += '<tr><td colspan="4"><div class="empty"><div class="ic">📚</div><h4>Belum ada mata pelajaran</h4>'
       + '<p>Tambahkan mapel secara manual atau impor sekaligus dari file Excel/CSV.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openImportSubjects()">Import Mapel</button></div></td></tr>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openImportSubjects()">Import Mapel</button></div></td></tr>';
   } else {
     list.forEach(s => {
       const n = (S.bundle.banks||[]).filter(b => b.SubjectID === s.SubjectID).length;
       h += '<tr><td><span class="badge blue">' + esc(s.SubjectCode) + '</span></td><td><b>' + esc(s.SubjectName) + '</b></td>'
         + '<td>' + n + ' bank soal</td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-ghost btn-xs" onclick="openSubjectForm(\'' + s.SubjectID + '\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delSubject(\'' + s.SubjectID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openSubjectForm(\'' + s.SubjectID + '\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delSubject(\'' + s.SubjectID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -1462,11 +1440,11 @@ function downloadSubjectTemplate() {
 function openSubjectForm(id) {
   const s = id ? (window._subjects||[]).find(x => x.SubjectID === id) : null;
   const html = '<div class="modal"><div class="modal-head"><div><h3>' + (s?'Edit':'Tambah') + ' Mata Pelajaran</h3></div>'
-    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + '<button type="button" class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
     + '<div class="grid g2">' + fld('Kode Mapel', 'sfCode', s?.SubjectCode, 'text', 'mis. MAT')
     + fld('Nama Mapel', 'sfName2', s?.SubjectName, 'text', 'mis. Matematika') + '</div>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveSubject(\'' + (id||'') + '\')">Simpan</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveSubject(\'' + (id||'') + '\')">Simpan</button></div></div>';
   openModal(html);
 }
 
@@ -1485,12 +1463,12 @@ async function delSubject(id) {
 
 function openImportSubjects() {
   const html = '<div class="modal"><div class="modal-head"><div><h3>Import Mata Pelajaran</h3>'
-    + '<p>Unggah Excel (.xlsx/.xls) atau CSV berisi kolom Kode dan Nama</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Unggah Excel (.xlsx/.xls) atau CSV berisi kolom Kode dan Nama</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body"><div class="alert alert-info">Kolom yang dibaca: <b>kode, nama</b> (baris pertama sebagai header).</div>'
     + '<div class="field"><label>Pilih File</label><input type="file" id="subjFile" accept=".xlsx,.xls,.csv" onchange="previewSubjects()"></div>'
     + '<div id="subjPreview"></div></div>'
-    + '<div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" id="subjBtn" onclick="doImportSubjects()" disabled>Import Mapel</button></div></div>';
+    + '<div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" id="subjBtn" onclick="doImportSubjects()" disabled>Import Mapel</button></div></div>';
   openModal(html);
   window._subjRows = null;
 }
@@ -1523,22 +1501,19 @@ async function doImportSubjects() {
   if (r.success) { closeModal(); toast(r.message, 'ok'); await pageSubjects(); } else toast(r.message, 'err');
 }
 
-/* ============================================================
-   SESI UJIAN (MODE SESI vs MODE JAM, PILIH MAPEL & PESERTA AKTIF)
-   ============================================================ */
 async function pageSessions() {
   await loadAdminBundle();
   const list = S.bundle.sessions || [];
   const subjects = S.bundle.subjects || [];
   let h = head('Sesi Ujian & Peserta Aktif', 'Atur mode waktu (Sesi / Jam), mapel aktif, serta kelas/siswa yang diizinkan ikut',
-    '<button class="btn btn-primary btn-sm" onclick="openSessionForm()">+ Buat Sesi Baru</button>');
+    '<button type="button" class="btn btn-primary btn-sm" onclick="openSessionForm()">+ Buat Sesi Baru</button>');
   h += '<div class="card"><div class="tbl-wrap"><table><thead><tr>'
     + '<th>Nama Sesi</th><th>Tanggal & Jam</th><th>Mode Waktu</th><th>Mapel Aktif</th><th>Token</th><th>Status</th><th style="text-align:right">Aksi</th>'
     + '</tr></thead><tbody>';
   if (!list.length) {
     h += '<tr><td colspan="7"><div class="empty"><div class="ic">🗓</div><h4>Belum ada sesi ujian</h4>'
       + '<p>Buat sesi ujian untuk menentukan jadwal, mode waktu, mapel, serta kelas/siswa yang diaktifkan.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openSessionForm()">Buat Sesi Pertama</button></div></td></tr>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openSessionForm()">Buat Sesi Pertama</button></div></td></tr>';
   } else {
     list.forEach(s => {
       const sIds = (s.SubjectIDs || '').split(',').filter(Boolean);
@@ -1551,9 +1526,9 @@ async function pageSessions() {
         + '<td><code>' + esc(s.Token||'—') + '</code></td>'
         + '<td>' + statusBadge(s.Status) + '</td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-primary btn-xs" onclick="openSessionScope(\'' + s.SessionID + '\')">Aktifkan Mapel & Siswa</button> '
-        + '<button class="btn btn-ghost btn-xs" onclick="openSessionForm(\'' + s.SessionID + '\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delSession(\'' + s.SessionID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-primary btn-xs" onclick="openSessionScope(\'' + s.SessionID + '\')">Aktifkan Mapel & Siswa</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openSessionForm(\'' + s.SessionID + '\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delSession(\'' + s.SessionID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -1573,7 +1548,7 @@ function openSessionForm(id) {
   const today = new Date().toISOString().slice(0,10);
 
   const html = '<div class="modal wide"><div class="modal-head"><div><h3>' + (s?'Edit':'Buat') + ' Sesi Ujian</h3>'
-    + '<p>Konfigurasi jadwal, mode waktu, token rilis, dan mapel sesi</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Konfigurasi jadwal, mode waktu, token rilis, dan mapel sesi</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + fld('Nama Sesi Ujian', 'seName', s?.SessionName, 'text', 'mis. Sesi 1 — Hari Pertama')
     + '<div class="grid g3">'
@@ -1597,8 +1572,8 @@ function openSessionForm(id) {
         + '<span style="font-size:12.5px;font-weight:600">' + esc(sub.SubjectName) + '</span></label>').join('')
     + '</div></div>'
     + fld('Catatan Sesi', 'seNote', s?.Note)
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveSession(\'' + (id||'') + '\')">Simpan Sesi</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveSession(\'' + (id||'') + '\')">Simpan Sesi</button></div></div>';
   openModal(html);
 }
 
@@ -1633,7 +1608,7 @@ async function openSessionScope(sid) {
 
   let h = '<div class="modal wide"><div class="modal-head"><div><h3>Aktivasi Mapel, Kelas & Peserta Sesi</h3>'
     + '<p>' + esc(sess?.SessionName||'') + ' — tentukan mapel, kelas, dan siswa yang dapat mengikuti ujian</p></div>'
-    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + '<button type="button" class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
     + '<h4 style="font-size:13px;font-weight:800;color:var(--navy-900);margin-bottom:8px">1. Pilih Mata Pelajaran Aktif di Sesi Ini</h4>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:18px">'
     + subjects.map(sub => '<label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;cursor:pointer">'
@@ -1652,8 +1627,8 @@ async function openSessionScope(sid) {
     + students.map(s => '<label class="scStuRow" data-txt="' + esc((s.FullName+' '+s.NIS+' '+s.ClassName).toLowerCase()) + '" style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer">'
         + '<input type="checkbox" class="scStu" value="' + esc(s.StudentID) + '" data-name="' + esc(s.FullName) + '"'
         + (selStudents.includes(s.StudentID)?' checked':'') + '> <span style="font-size:12.5px"><b>' + esc(s.FullName) + '</b> <span style="color:var(--ink-3)">(' + esc(s.NIS) + ' · ' + esc(s.ClassName) + ')</span></span></label>').join('')
-    + '</div></div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveSessionScope(\'' + sid + '\')">Simpan Pengaturan Sesi</button></div></div>';
+    + '</div></div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveSessionScope(\'' + sid + '\')">Simpan Pengaturan Sesi</button></div></div>';
   openModal(h);
 }
 
@@ -1673,24 +1648,19 @@ async function saveSessionScope(sid) {
   const r = await api('saveSessionScope', { SessionID: sid, SubjectIDs: subjIds.join(','), scopes });
   if (r.success) { closeModal(); toast(r.message, 'ok'); await pageSessions(); } else toast(r.message, 'err');
 }
-</script>
 
-<script>
-/* ============================================================
-   DAFTAR UJIAN
-   ============================================================ */
 async function pageExams() {
   await loadAdminBundle();
   const list = S.bundle.exams || [];
   let h = head('Paket Ujian', list.length + ' paket ujian',
-    '<button class="btn btn-primary btn-sm" onclick="openExamForm()">+ Buat Paket Ujian</button>');
+    '<button type="button" class="btn btn-primary btn-sm" onclick="openExamForm()">+ Buat Paket Ujian</button>');
   h += '<div class="card"><div class="tbl-wrap"><table><thead><tr>'
     + '<th>Judul Ujian</th><th>Mapel</th><th>Sesi</th><th>Soal</th><th>Durasi</th><th>KKM</th><th>Status</th><th style="text-align:right">Aksi</th>'
     + '</tr></thead><tbody>';
   if (!list.length) {
     h += '<tr><td colspan="8"><div class="empty"><div class="ic">📝</div><h4>Belum ada paket ujian</h4>'
       + '<p>Buat ujian dengan memilih bank soal dan sesi yang sesuai.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openExamForm()">Buat Ujian</button></div></td></tr>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openExamForm()">Buat Ujian</button></div></td></tr>';
   } else {
     list.forEach(e => {
       const sess = (S.bundle.sessions||[]).find(s => s.SessionID === e.SessionID);
@@ -1699,9 +1669,9 @@ async function pageExams() {
         + '<td>' + (e.QuestionCount||0) + ' soal</td><td>' + (e.DurationMinutes||0) + ' mnt</td>'
         + '<td>' + (e.KKM||0) + '</td><td>' + statusBadge(e.Status) + '</td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-primary btn-xs" onclick="buildQuestions(\'' + e.ExamID + '\')">Susun Soal</button> '
-        + '<button class="btn btn-ghost btn-xs" onclick="openExamForm(\'' + e.ExamID + '\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delExam(\'' + e.ExamID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-primary btn-xs" onclick="buildQuestions(\'' + e.ExamID + '\')">Susun Soal</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openExamForm(\'' + e.ExamID + '\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delExam(\'' + e.ExamID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -1717,7 +1687,7 @@ function openExamForm(id) {
   const sessions = S.bundle.sessions || [];
   const banks = S.bundle.banks || [];
   const html = '<div class="modal wide"><div class="modal-head"><div><h3>' + (e?'Edit':'Buat') + ' Paket Ujian</h3>'
-    + '<p>Hubungkan mata pelajaran, bank soal, dan sesi ujian</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Hubungkan mata pelajaran, bank soal, dan sesi ujian</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + fld('Judul Ujian', 'exTitle', e?.ExamTitle, 'text', 'mis. TKA — Pendidikan Agama')
     + '<div class="grid g2">'
@@ -1750,8 +1720,8 @@ function openExamForm(id) {
     + '<div class="field"><label>Status Paket</label><select id="exStatus">'
     + ['Draft','Aktif','Selesai'].map(x => '<option' + ((e?.Status||'Aktif')===x?' selected':'') + '>' + x + '</option>').join('')
     + '</select></div></div>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveExam(\'' + (id||'') + '\')">Simpan Paket</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveExam(\'' + (id||'') + '\')">Simpan Paket</button></div></div>';
   openModal(html);
 }
 
@@ -1790,21 +1760,18 @@ async function buildQuestions(eid) {
   if (r.success) await pageExams();
 }
 
-/* ============================================================
-   BANK SOAL LINTAS AGAMA + VIEW PRATINJAU SISWA
-   ============================================================ */
 async function pageBanks() {
   await loadAdminBundle();
   const list = S.bundle.banks || [];
   let h = head('Bank Soal Lintas Agama', list.length + ' bank soal',
-    '<button class="btn btn-primary btn-sm" onclick="openBankForm()">+ Buat Bank Soal</button>');
+    '<button type="button" class="btn btn-primary btn-sm" onclick="openBankForm()">+ Buat Bank Soal</button>');
   h += '<div class="card"><div class="tbl-wrap"><table><thead><tr>'
     + '<th>Judul Bank Soal</th><th>Mata Pelajaran</th><th>Tingkat</th><th>Tag Agama</th><th>Topik</th><th style="text-align:right">Aksi</th>'
     + '</tr></thead><tbody>';
   if (!list.length) {
     h += '<tr><td colspan="6"><div class="empty"><div class="ic">🗂</div><h4>Belum ada bank soal</h4>'
       + '<p>Buat bank soal dengan tag agama (UMUM, ISLAM, KRISTEN, KATOLIK, HINDU, BUDDHA, KONGHUCU) agar soal otomatis keluar sesuai agama siswa.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openBankForm()">Buat Bank Soal</button></div></td></tr>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openBankForm()">Buat Bank Soal</button></div></td></tr>';
   } else {
     list.forEach(b => {
       h += '<tr><td><b>' + esc(b.BankTitle) + '</b></td><td>' + esc(b.SubjectName) + '</td>'
@@ -1812,9 +1779,9 @@ async function pageBanks() {
         + '<td><span class="badge ' + ((b.Religion||'UMUM')==='UMUM'?'gray':'purple') + '">' + esc(b.Religion||'UMUM') + '</span></td>'
         + '<td style="color:var(--ink-3)">' + esc(b.Topic||'—') + '</td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-primary btn-xs" onclick="openQuestions(\'' + b.BankID + '\')">Kelola Soal</button> '
-        + '<button class="btn btn-ghost btn-xs" onclick="openBankForm(\'' + b.BankID + '\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delBank(\'' + b.BankID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-primary btn-xs" onclick="openQuestions(\'' + b.BankID + '\')">Kelola Soal</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openBankForm(\'' + b.BankID + '\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delBank(\'' + b.BankID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -1828,7 +1795,7 @@ function openBankForm(id) {
   const subjects = S.bundle.subjects || [];
   const rels = ['UMUM','ISLAM','KRISTEN','KATOLIK','HINDU','BUDDHA','KONGHUCU'];
   const html = '<div class="modal"><div class="modal-head"><div><h3>' + (b?'Edit':'Buat') + ' Bank Soal</h3>'
-    + '<p>Tentukan mata pelajaran dan target agama peserta</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Tentukan mata pelajaran dan target agama peserta</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + fld('Judul Bank Soal', 'bkTitle', b?.BankTitle, 'text', 'mis. Pendidikan Agama Kristen — Kelas XII')
     + '<div class="grid g2">'
@@ -1842,8 +1809,8 @@ function openBankForm(id) {
     + '</select></div></div><div class="grid g2">'
     + fld('Tingkat Kelas', 'bkLevel', b?.ClassLevel, 'text', 'mis. 12')
     + fld('Topik / KD', 'bkTopic', b?.Topic)
-    + '</div></div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveBank(\'' + (id||'') + '\')">Simpan</button></div></div>';
+    + '</div></div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveBank(\'' + (id||'') + '\')">Simpan</button></div></div>';
   openModal(html);
 }
 
@@ -1871,15 +1838,15 @@ async function openQuestions(bankId) {
 
   let h = '<div class="modal xwide"><div class="modal-head"><div><h3>Butir Soal — ' + esc(bank?.BankTitle||'') + '</h3>'
     + '<p>' + qs.length + ' soal · Target Agama Default: <b>' + esc(bank?.Religion||'UMUM') + '</b></p></div>'
-    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + '<button type="button" class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
     + '<div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap">'
-    + '<button class="btn btn-primary btn-sm" onclick="openQuestionForm(\'' + bankId + '\')">+ Tambah Butir Soal</button>'
-    + '<button class="btn btn-ghost btn-sm" onclick="downloadWordQuestionTemplate()">⬇ Template Word (.docx)</button>'
-    + '<button class="btn btn-ghost btn-sm" onclick="openImportWordQuestions(\'' + bankId + '\')">⬆ Impor Soal Word (.docx)</button>'
-    + '<button class="btn btn-ghost btn-sm" onclick="exportBankToWord(\'' + bankId + '\')">📄 Ekspor ke Word (.docx)</button></div>';
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="openQuestionForm(\'' + bankId + '\')">+ Tambah Butir Soal</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="downloadWordQuestionTemplate()">⬇ Template Word (.docx)</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="openImportWordQuestions(\'' + bankId + '\')">⬆ Impor Soal Word (.docx)</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="exportBankToWord(\'' + bankId + '\')">📄 Ekspor ke Word (.docx)</button></div>';
   if (!qs.length) {
     h += '<div class="empty"><div class="ic">❓</div><h4>Belum ada butir soal</h4><p>Tambahkan soal pilihan ganda, pilihan ganda kompleks, atau uraian.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openQuestionForm(\'' + bankId + '\')">Tambah Soal Pertama</button></div>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openQuestionForm(\'' + bankId + '\')">Tambah Soal Pertama</button></div>';
   } else {
     h += '<div style="display:flex;flex-direction:column;gap:10px">';
     qs.forEach((q, i) => {
@@ -1890,9 +1857,9 @@ async function openQuestions(bankId) {
         + '<span class="badge ' + (q.Religion==='UMUM'?'gray':'purple') + '">' + esc(q.Religion) + '</span>'
         + '<span class="badge amber">Bobot ' + esc(q.Weight) + '</span></div>'
         + '<div style="white-space:nowrap">'
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--navy-800);border-color:#bfdbfe;background:var(--blue-50)" onclick="openStudentQuestionPreview(\'' + bankId + '\',\'' + q.QuestionID + '\',' + (i+1) + ')">👁 View</button> '
-        + '<button class="btn btn-ghost btn-xs" onclick="openQuestionForm(\'' + bankId + '\',\'' + q.QuestionID + '\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delQuestion(\'' + q.QuestionID + '\',\'' + bankId + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--navy-800);border-color:#bfdbfe;background:var(--blue-50)" onclick="openStudentQuestionPreview(\'' + bankId + '\',\'' + q.QuestionID + '\',' + (i+1) + ')">👁 View</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openQuestionForm(\'' + bankId + '\',\'' + q.QuestionID + '\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delQuestion(\'' + q.QuestionID + '\',\'' + bankId + '\')">Hapus</button>'
         + '</div></div>'
         + '<div style="font-size:13.5px;line-height:1.6;margin-bottom:8px">' + esc(q.QuestionText).slice(0,320) + '</div>'
         + '<div style="display:flex;flex-wrap:wrap;gap:6px">'
@@ -1903,12 +1870,11 @@ async function openQuestions(bankId) {
     });
     h += '</div>';
   }
-  h += '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Tutup</button></div></div>';
+  h += '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Tutup</button></div></div>';
   openModal(h);
   window._curBank = bankId;
 }
 
-/* ---------- MODAL VIEW SOAL (PRATINJAU TAMPILAN SISWA + RESET SIMULASI) ---------- */
 function openStudentQuestionPreview(bankId, qid, qNum) {
   const q = (window._bankQuestions || []).find(x => x.QuestionID === qid);
   if (!q) { toast('Data soal tidak ditemukan', 'err'); return; }
@@ -1988,15 +1954,15 @@ function renderStudentQuestionPreviewModal(q) {
     + '<p>Simulasi tampilan layar peserta — interaksi di jendela ini tidak mengubah data asli maupun hasil siswa.</p></div>'
     + '<div style="display:flex;align-items:center;gap:8px">'
     + '<div class="tabs" style="margin:0;padding:3px">'
-    + '<button class="' + (st.tab==='student'?'active':'') + '" style="padding:6px 10px;font-size:12px" onclick="switchPreviewTab(\'' + q.QuestionID + '\',\'student\')">Tampilan Siswa</button>'
-    + '<button class="' + (st.tab==='meta'?'active':'') + '" style="padding:6px 10px;font-size:12px" onclick="switchPreviewTab(\'' + q.QuestionID + '\',\'meta\')">Kunci & Info</button></div>'
-    + '<button class="x-btn" onclick="closePreviewModal()">×</button></div></div>'
+    + '<button type="button" class="' + (st.tab==='student'?'active':'') + '" style="padding:6px 10px;font-size:12px" onclick="switchPreviewTab(\'' + q.QuestionID + '\',\'student\')">Tampilan Siswa</button>'
+    + '<button type="button" class="' + (st.tab==='meta'?'active':'') + '" style="padding:6px 10px;font-size:12px" onclick="switchPreviewTab(\'' + q.QuestionID + '\',\'meta\')">Kunci & Info</button></div>'
+    + '<button type="button" class="x-btn" onclick="closePreviewModal()">×</button></div></div>'
     + '<div class="modal-body">' + bodyHtml + '</div>'
     + '<div class="modal-foot" style="justify-content:space-between">'
-    + '<button class="btn btn-ghost btn-sm" onclick="resetPreviewSimulation(\'' + q.QuestionID + '\')">↺ Reset Simulasi</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="resetPreviewSimulation(\'' + q.QuestionID + '\')">↺ Reset Simulasi</button>'
     + '<div style="display:flex;gap:8px">'
-    + '<button class="btn btn-ghost btn-sm" onclick="closePreviewModal();openQuestionForm(\'' + st.bankId + '\',\'' + q.QuestionID + '\')">✏️ Edit Soal</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="closePreviewModal()">Tutup Pratinjau</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="closePreviewModal();openQuestionForm(\'' + st.bankId + '\',\'' + q.QuestionID + '\')">✏️ Edit Soal</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="closePreviewModal()">Tutup Pratinjau</button>'
     + '</div></div></div>';
 
   const bg = document.createElement('div');
@@ -2055,18 +2021,17 @@ function resetPreviewSimulation(qid) {
   renderStudentQuestionPreviewModal(q);
 }
 
-
 function openImportWordQuestions(bankId) {
   const bank = (window._banks || []).find(x => x.BankID === bankId);
   const html = '<div class="modal wide"><div class="modal-head"><div><h3>Impor Soal dari Microsoft Word (.docx)</h3>'
     + '<p>Target Bank: <b>' + esc(bank?.BankTitle || '') + '</b> · Mendukung PG, PGK, Menjodohkan, Benar/Salah, Essay & Gambar</p></div>'
-    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + '<button type="button" class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
     + '<div class="alert alert-info">Gunakan penanda <b>[SOAL]</b> antar nomor soal sesuai <b>Template_Soal_CBT_Pro.docx</b>. Tag agama default mengikuti bank soal (<b>' + esc(bank?.Religion || 'UMUM') + '</b>).</div>'
     + '<div class="field"><label>Pilih File Word (.docx)</label>'
     + '<input type="file" id="docxQFile" accept=".docx" onchange="previewWordQuestions(\'' + bankId + '\')"></div>'
     + '<div id="docxQPreview"></div>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" id="btnImpDocx" onclick="doImportWordQuestions(\'' + bankId + '\')" disabled>Impor Semua Soal</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" id="btnImpDocx" onclick="doImportWordQuestions(\'' + bankId + '\')" disabled>Impor Semua Soal</button></div></div>';
   openModal(html);
   window._parsedDocxQuestions = [];
 }
@@ -2216,7 +2181,7 @@ async function doImportWordQuestions(bankId) {
 }
 
 async function buildAndDownloadDocx(lines, filename) {
-  const escXml = s => String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>');
+  const escXml = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const pXml = lines.map(l => '<w:p><w:r><w:t xml:space="preserve">' + escXml(l) + '</w:t></w:r></w:p>').join('');
   const docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + pXml + '</w:body></w:document>';
@@ -2322,7 +2287,7 @@ function openQuestionForm(bankId, qid) {
   const rels = ['UMUM','ISLAM','KRISTEN','KATOLIK','HINDU','BUDDHA','KONGHUCU'];
   const types = [['PG','Pilihan Ganda (1 Jawaban)'],['PGK','Pilihan Ganda Kompleks (>1 Jawaban)'],['ESSAY','Uraian / Isian']];
   const html = '<div class="modal wide"><div class="modal-head"><div><h3>' + (qid?'Edit':'Tambah') + ' Butir Soal</h3>'
-    + '<p>Soal akan tampil otomatis hanya pada siswa sesuai tag agama</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Soal akan tampil otomatis hanya pada siswa sesuai tag agama</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div class="field"><label>Pertanyaan / Stimulus Soal</label><textarea id="qfText" rows="4" placeholder="Tulis pertanyaan…"></textarea></div>'
     + '<div class="grid g3">'
@@ -2334,11 +2299,11 @@ function openQuestionForm(bankId, qid) {
     + '</div>'
     + '<div class="field"><label>Pilihan Jawaban (PG / PGK)</label>'
     + '<div id="qfOpts"></div>'
-    + '<button class="btn btn-ghost btn-xs" onclick="addOptRow()" style="margin-top:8px">+ Tambah Opsi</button></div>'
+    + '<button type="button" class="btn btn-ghost btn-xs" onclick="addOptRow()" style="margin-top:8px">+ Tambah Opsi</button></div>'
     + '<div class="field"><label>Kunci Jawaban (Contoh: B untuk PG, atau A,C untuk PGK)</label><input id="qfKey" placeholder="mis. B"></div>'
     + '<div class="field"><label>Pembahasan (opsional)</label><textarea id="qfDisc" rows="2"></textarea></div>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveQuestion(\'' + bankId + '\',\'' + (qid||'') + '\')">Simpan Soal</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveQuestion(\'' + bankId + '\',\'' + (qid||'') + '\')">Simpan Soal</button></div></div>';
   openModal(html);
   $('qfOpts').innerHTML = '';
   ['A','B','C','D','E'].forEach(l => addOptRow(l));
@@ -2353,7 +2318,7 @@ function addOptRow(label) {
   d.style.cssText = 'display:flex;gap:8px;margin-bottom:7px;align-items:center';
   d.innerHTML = '<input class="optLbl" value="' + lbl + '" style="width:44px;text-align:center;padding:8px;border:1.5px solid var(--line);border-radius:7px;font-weight:700">'
     + '<input class="optTxt" placeholder="Teks opsi ' + lbl + '" style="flex:1;padding:8px 11px;border:1.5px solid var(--line);border-radius:7px">'
-    + '<button class="btn btn-ghost btn-xs" onclick="this.parentNode.remove()">×</button>';
+    + '<button type="button" class="btn btn-ghost btn-xs" onclick="this.parentNode.remove()">×</button>';
   wrap.appendChild(d);
 }
 
@@ -2403,31 +2368,28 @@ async function delQuestion(qid, bankId) {
   if (r.success) { toast(r.message, 'ok'); openQuestions(bankId); } else toast(r.message, 'err');
 }
 
-/* ============================================================
-   RUANG UJIAN, TARIK SISWA CAMPUR TINGKAT, DENAH & CEKLIS PENGAWAS
-   ============================================================ */
 async function pageRooms() {
   await loadAdminBundle();
   const list = S.bundle.rooms || [];
   let h = head('Ruang Ujian & Denah Duduk', list.length + ' ruang ujian',
-    '<button class="btn btn-ghost btn-sm" onclick="openPullStudents()">⬇ Tarik Siswa ke Ruang (Campur Tingkat)</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="openRoomForm()">+ Tambah Ruang</button>');
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="openPullStudents()">⬇ Tarik Siswa ke Ruang (Campur Tingkat)</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="openRoomForm()">+ Tambah Ruang</button>');
   h += '<div class="card"><div class="tbl-wrap"><table><thead><tr>'
     + '<th>Nama Ruang</th><th>Lokasi</th><th>Kapasitas</th><th>Terisi</th><th>Pengawas Ruang</th><th style="text-align:right">Aksi</th>'
     + '</tr></thead><tbody>';
   if (!list.length) {
     h += '<tr><td colspan="6"><div class="empty"><div class="ic">🪑</div><h4>Belum ada ruang ujian</h4>'
       + '<p>Buat ruang ujian terlebih dahulu, lalu tarik siswa dari semua tingkat kelas ke dalamnya.</p>'
-      + '<button class="btn btn-primary btn-sm" onclick="openRoomForm()">Tambah Ruang</button></div></td></tr>';
+      + '<button type="button" class="btn btn-primary btn-sm" onclick="openRoomForm()">Tambah Ruang</button></div></td></tr>';
   } else {
     list.forEach(r => {
       h += '<tr><td><b>' + esc(r.RoomName) + '</b></td><td>' + esc(r.Location||'—') + '</td>'
         + '<td>' + (r.Capacity||0) + ' kursi</td><td><span class="badge blue" id="rmFill-' + r.RoomID + '">memuat…</span></td>'
         + '<td style="color:var(--ink-2)" id="rmSup-' + r.RoomID + '">memuat…</td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-primary btn-xs" onclick="openRoomDetail(\'' + r.RoomID + '\')">🪑 Denah & Pengawas</button> '
-        + '<button class="btn btn-ghost btn-xs" onclick="openRoomForm(\'' + r.RoomID + '\')">Edit</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delRoom(\'' + r.RoomID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-primary btn-xs" onclick="openRoomDetail(\'' + r.RoomID + '\')">🪑 Denah & Pengawas</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="openRoomForm(\'' + r.RoomID + '\')">Edit</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delRoom(\'' + r.RoomID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -2449,7 +2411,7 @@ async function pageRooms() {
 function openRoomForm(id) {
   const r = id ? (window._rooms||[]).find(x => x.RoomID === id) : null;
   const html = '<div class="modal"><div class="modal-head"><div><h3>' + (r?'Edit':'Tambah') + ' Ruang Ujian</h3>'
-    + '<p>Kapasitas dan jumlah kolom denah tempat duduk</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Kapasitas dan jumlah kolom denah tempat duduk</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div class="grid g2">' + fld('Nama Ruang', 'rmName', r?.RoomName, 'text', 'mis. Ruang 01 / Lab Komputer 1')
     + fld('Lokasi Gedung', 'rmLoc', r?.Location, 'text', 'mis. Gedung A Lantai 2') + '</div>'
@@ -2457,8 +2419,8 @@ function openRoomForm(id) {
     + '<div class="field"><label>Kapasitas Maksimal</label><input type="number" id="rmCap" value="' + (r?.Capacity||30) + '"></div>'
     + '<div class="field"><label>Jumlah Kolom Kursi (Denah)</label><input type="number" id="rmCols" value="' + (r?.Cols||5) + '"></div>'
     + '</div>' + fld('Catatan', 'rmNote', r?.Note)
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveRoom(\'' + (id||'') + '\')">Simpan Ruang</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveRoom(\'' + (id||'') + '\')">Simpan Ruang</button></div></div>';
   openModal(html);
 }
 
@@ -2481,7 +2443,7 @@ function openPullStudents() {
   const classes = S.bundle.classes || [];
   if (!rooms.length) { toast('Buat ruang ujian terlebih dahulu', 'err'); return; }
   const html = '<div class="modal"><div class="modal-head"><div><h3>Tarik Siswa ke Ruang Ujian</h3>'
-    + '<p>Distribusi peserta lintas tingkat kelas ke dalam ruang & nomor kursi</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Distribusi peserta lintas tingkat kelas ke dalam ruang & nomor kursi</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div class="field"><label>Metode Penempatan Kursi</label><select id="pullMode">'
     + '<option value="MIX">Campur / Selang-Seling Antar Tingkat & Kelas (Standar ANBK/TKA)</option>'
@@ -2495,8 +2457,8 @@ function openPullStudents() {
     + '<div class="field"><label>Sumber Siswa</label><select id="pullClass"><option value="">Semua Tingkat & Semua Kelas (Campur)</option>'
     + classes.map(c => '<option value="' + esc(c.ClassID) + '">Hanya Kelas ' + esc(c.ClassName) + '</option>').join('')
     + '</select></div>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="doPullStudents()">Tarik & Susun Denah</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="doPullStudents()">Tarik & Susun Denah</button></div></div>';
   openModal(html);
 }
 
@@ -2532,11 +2494,11 @@ async function openRoomDetail(roomId) {
 
   let h = '<div class="modal xwide"><div class="modal-head"><div><h3>Denah Tempat Duduk — ' + esc(room.RoomName||'Ruang') + '</h3>'
     + '<p>' + esc(room.Location||'') + ' · ' + members.length + ' peserta · Formasi ' + cols + ' kolom</p></div>'
-    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + '<button type="button" class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
     + '<div class="no-print" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">'
-    + '<button class="btn btn-primary btn-sm" onclick="openSupervisorPicker(\'' + roomId + '\')">☑ Ceklis Pengawas dari Data Guru</button>'
-    + '<button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Cetak Denah Ruang</button>'
-    + '<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="clearRoom(\'' + roomId + '\')">Kosongkan Ruang</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="openSupervisorPicker(\'' + roomId + '\')">☑ Ceklis Pengawas dari Data Guru</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Cetak Denah Ruang</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="clearRoom(\'' + roomId + '\')">Kosongkan Ruang</button>'
     + '</div>'
     + '<div style="margin-bottom:14px;padding:10px 14px;background:var(--blue-50);border:1px solid #bfdbfe;border-radius:9px;font-size:13px">'
     + '<b>Pengawas Ruang Bertugas:</b> ' + (sups.length ? sups.map(s => '<span class="badge blue" style="margin-left:4px">' + esc(s.TeacherName) + '</span>').join(' ') : '<span style="color:var(--ink-3)">Belum dipilih — klik tombol Ceklis Pengawas di atas</span>') + '</div>'
@@ -2545,10 +2507,10 @@ async function openRoomDetail(roomId) {
     + '<div style="margin-top:18px"><h4 style="font-size:13px;font-weight:800;margin-bottom:8px">Daftar Peserta di Ruang Ini</h4>'
     + '<div class="tbl-wrap" style="max-height:240px;overflow:auto"><table><thead><tr><th>No. Kursi</th><th>NIS</th><th>Nama Peserta</th><th>Kelas</th><th class="no-print"></th></tr></thead><tbody>'
     + (members.length ? members.map(m => '<tr><td><span class="badge blue">' + esc(m.SeatNo) + '</span></td><td>' + esc(m.NIS) + '</td><td><b>' + esc(m.StudentName) + '</b></td><td>' + esc(m.ClassName) + '</td>'
-        + '<td style="text-align:right" class="no-print"><button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="removeMember(\'' + m.MemberID + '\',\'' + roomId + '\')">Keluarkan</button></td></tr>').join('')
+        + '<td style="text-align:right" class="no-print"><button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="removeMember(\'' + m.MemberID + '\',\'' + roomId + '\')">Keluarkan</button></td></tr>').join('')
       : '<tr><td colspan="5" style="text-align:center;color:var(--ink-3);padding:20px">Belum ada peserta di ruang ini</td></tr>')
     + '</tbody></table></div></div>'
-    + '</div><div class="modal-foot no-print"><button class="btn btn-ghost" onclick="closeModal()">Tutup</button></div></div>';
+    + '</div><div class="modal-foot no-print"><button type="button" class="btn btn-ghost" onclick="closeModal()">Tutup</button></div></div>';
   openModal(h);
 }
 
@@ -2556,15 +2518,15 @@ function openSupervisorPicker(roomId) {
   const teachers = (S.bundle.teachers||[]).filter(t => t.IsSupervisor !== 'FALSE');
   const checkedIds = window._curRoomSups || [];
   const html = '<div class="modal"><div class="modal-head"><div><h3>Ceklis Pengawas Ruang</h3>'
-    + '<p>Pilih nama guru dari Data Guru untuk bertugas mengawas di ruang ini</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Pilih nama guru dari Data Guru untuk bertugas mengawas di ruang ini</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body"><div style="display:flex;flex-direction:column;gap:7px">'
     + (teachers.length ? teachers.map(t => '<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-radius:9px;cursor:pointer">'
         + '<input type="checkbox" class="supChk" value="' + esc(t.TeacherID) + '"' + (checkedIds.includes(t.TeacherID)?' checked':'') + '>'
         + '<span style="font-size:13px"><b>' + esc(t.FullName) + '</b>'
         + (t.NIP ? ' <span style="color:var(--ink-3)">· NIP ' + esc(t.NIP) + '</span>' : '') + '</span></label>').join('')
       : '<div class="empty"><p>Belum ada data guru. Tambahkan guru di menu Data Guru terlebih dahulu.</p></div>')
-    + '</div></div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveSupervisors(\'' + roomId + '\')">Simpan Pengawas</button></div></div>';
+    + '</div></div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveSupervisors(\'' + roomId + '\')">Simpan Pengawas</button></div></div>';
   openModal(html);
 }
 
@@ -2591,9 +2553,6 @@ async function clearRoom(roomId) {
   if (r.success) { closeModal(); toast(r.message, 'ok'); await openRoomDetail(roomId); await pageRooms(); } else toast(r.message, 'err');
 }
 
-/* ============================================================
-   KARTU PESERTA, DAFTAR HADIR & BERITA ACARA (KOP EDITABLE)
-   ============================================================ */
 function getKopHtml() {
   const s = S.settings || {};
   const logo = s.SCHOOL_LOGO || '';
@@ -2613,13 +2572,13 @@ function openKopEditor() {
   const s = S.settings || {};
   const html = '<div class="modal"><div class="modal-head"><div><h3>Edit Format Kop Surat Cetak</h3>'
     + '<p>Kop surat ini akan digunakan pada Kartu Peserta, Daftar Hadir, Berita Acara & Analisis Soal</p></div>'
-    + '<button class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
+    + '<button type="button" class="x-btn" onclick="closeModal()">×</button></div><div class="modal-body">'
     + fld('Baris 1 (Instansi / Dinas / Yayasan)', 'kopL1', s.KOP_LINE1 || 'PEMERINTAH PROVINSI / DINAS PENDIDIKAN')
     + fld('Baris 2 (Nama Satuan Pendidikan)', 'kopL2', s.KOP_LINE2 || s.SCHOOL_NAME)
     + fld('Baris 3 (Alamat, Telepon, Website / Email)', 'kopL3', s.KOP_LINE3 || s.SCHOOL_ADDRESS)
     + '<div class="alert alert-info" style="margin-bottom:0">Logo sekolah pada kop surat diambil otomatis dari menu <b>Pengaturan Sistem</b>.</div>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" onclick="saveKopSurat()">Simpan Format Kop</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" onclick="saveKopSurat()">Simpan Format Kop</button></div></div>';
   openModal(html);
 }
 
@@ -2648,13 +2607,13 @@ async function pageCards() {
   const exams = S.bundle.exams || [];
 
   let h = head('Kartu Peserta, Daftar Hadir & Berita Acara', 'Dokumen administrasi pelaksanaan ujian dengan kop surat yang dapat disesuaikan',
-    '<button class="btn btn-ghost btn-sm" onclick="openKopEditor()">✏️ Edit Kop Surat</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="window.print()">🖨 Cetak Dokumen</button>');
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="openKopEditor()">✏️ Edit Kop Surat</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="window.print()">🖨 Cetak Dokumen</button>');
 
   h += '<div class="tabs no-print" style="max-width:560px">'
-    + '<button id="dtKartu" class="active" onclick="renderDocTab(\'KARTU\')">🪪 Kartu Login</button>'
-    + '<button id="dtHadir" onclick="renderDocTab(\'HADIR\')">📋 Daftar Hadir</button>'
-    + '<button id="dtBA" onclick="renderDocTab(\'BA\')">📄 Berita Acara</button>'
+    + '<button type="button" id="dtKartu" class="active" onclick="renderDocTab(\'KARTU\')">🪪 Kartu Login</button>'
+    + '<button type="button" id="dtHadir" onclick="renderDocTab(\'HADIR\')">📋 Daftar Hadir</button>'
+    + '<button type="button" id="dtBA" onclick="renderDocTab(\'BA\')">📄 Berita Acara</button>'
     + '</div>';
 
   h += '<div class="toolbar no-print">'
@@ -2778,15 +2737,12 @@ async function renderDocTab(tab) {
   $('cardsArea').innerHTML = h;
 }
 
-/* ============================================================
-   ANALISIS BUTIR SOAL (SIAP CETAK / PDF)
-   ============================================================ */
 async function pageAnalysis() {
   await loadAdminBundle();
   const exams = S.bundle.exams || [];
   let h = head('Analisis Butir Soal', 'Evaluasi tingkat kesukaran & daya serap per butir soal (siap cetak / simpan PDF)',
-    '<button class="btn btn-ghost btn-sm" onclick="openKopEditor()">✏️ Edit Kop Surat</button>'
-    + '<button class="btn btn-primary btn-sm" onclick="window.print()">🖨 Cetak / Simpan PDF</button>');
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="openKopEditor()">✏️ Edit Kop Surat</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="window.print()">🖨 Cetak / Simpan PDF</button>');
 
   h += '<div class="toolbar no-print">'
     + '<select id="anExam" onchange="loadQuestionAnalysis()" class="grow">'
@@ -2881,7 +2837,7 @@ async function loadQuestionAnalysis() {
 
   h += '</tbody></table>'
     + '<div style="margin-top:12px;font-size:11.5px;color:var(--ink-3)">'
-    + 'Keterangan Indeks Kesukaran (P): <b>Mudah</b> (P > 70%), <b>Sedang</b> (30% ≤ P ≤ 70%), <b>Sukar</b> (P < 30%).</div>'
+    + 'Keterangan Indeks Kesukaran (P): <b>Mudah</b> (P &gt; 70%), <b>Sedang</b> (30% ≤ P ≤ 70%), <b>Sukar</b> (P &lt; 30%).</div>'
     + '<div class="ttd-grid">'
     + '<div class="ttd-box">Mengetahui,<br>Kepala Sekolah<div class="ttd-space"></div><b><u>' + esc(S.settings.PRINCIPAL_NAME || '........................') + '</u></b><br><span style="font-size:11px">NIP. ' + esc(S.settings.PRINCIPAL_NIP || '—') + '</span></div>'
     + '<div class="ttd-box">' + esc(S.settings.SCHOOL_CITY || 'Tempat') + ', ' + fmtDate(new Date().toISOString()) + '<br>Guru Mata Pelajaran / Proktor<div class="ttd-space"></div><b><u>' + esc(S.session?.FullName || '........................') + '</u></b></div>'
@@ -2890,19 +2846,15 @@ async function loadQuestionAnalysis() {
   $('anBody').innerHTML = h;
 }
 
-/* ============================================================
-   MONITORING UJIAN & SELESAI PAKSA (PER SISWA & MASSAL)
-   ============================================================ */
 async function pageMonitoring() {
   await loadAdminBundle();
   const exams = (S.bundle.exams||[]).filter(e => e.Status !== 'Draft');
   let h = head('Kelompok & Monitoring Ujian', 'Pantau status pengerjaan peserta, reset login, dan selesaikan paksa', '');
   h += '<div class="toolbar"><select id="monExam" onchange="loadMonitoring()" class="grow">'
     + '<option value="">— Pilih Paket Ujian —</option>'
-    + exams.map(e => '<option value="' + esc(e.ExamID) + '">' + esc(e.ExamTitle) + ' (' + esc(e.SubjectName) + ')</option>').join('')
-    + '</select>'
-    + '<button class="btn btn-ghost btn-sm" onclick="loadMonitoring()">↻ Refresh</button>'
-    + '<button class="btn btn-danger btn-sm" onclick="forceAll()">⏹ Selesaikan Paksa Massal (Semua Aktif)</button></div>'
+    + exams.map(e => '<option value="' + esc(e.ExamID) + '">' + esc(e.ExamTitle) + ' (' + esc(e.SubjectName) + ')</option>').join('') + '</select>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="loadMonitoring()">↻ Refresh</button>'
+    + '<button type="button" class="btn btn-danger btn-sm" onclick="forceAll()">⏹ Selesaikan Paksa Massal (Semua Aktif)</button></div>'
     + '<div id="monBody"><div class="card"><div class="empty"><div class="ic">◉</div><h4>Pilih paket ujian</h4>'
     + '<p>Pilih paket ujian di atas untuk memantau peserta yang sedang mengerjakan.</p></div></div></div>';
   $('mainArea').innerHTML = h;
@@ -2944,8 +2896,8 @@ async function loadMonitoring() {
         + '<td>' + (p.Violations ? '<span class="badge red">' + p.Violations + 'x</span>' : '<span class="badge gray">0</span>') + '</td>'
         + '<td style="text-align:right;white-space:nowrap">'
         + (p.Status === 'IN_PROGRESS'
-          ? '<button class="btn btn-ghost btn-xs" onclick="resetLogin(\'' + p.StudentID + '\',\'' + esc(p.StudentName).replace(/'/g,"\\'") + '\')">Reset Login</button> '
-            + '<button class="btn btn-danger btn-xs" onclick="forceOne(\'' + p.ParticipantID + '\',\'' + esc(p.StudentName).replace(/'/g,"\\'") + '\')">⏹ Selesai Paksa</button>'
+          ? '<button type="button" class="btn btn-ghost btn-xs" onclick="resetLogin(\'' + p.StudentID + '\',\'' + esc(p.StudentName).replace(/'/g,"\\'") + '\')">Reset Login</button> '
+            + '<button type="button" class="btn btn-danger btn-xs" onclick="forceOne(\'' + p.ParticipantID + '\',\'' + esc(p.StudentName).replace(/'/g,"\\'") + '\')">⏹ Selesai Paksa</button>'
           : '<span style="color:var(--ink-3);font-size:12px">' + fmtDT(p.SubmitTime) + '</span>')
         + '</td></tr>';
     });
@@ -2976,9 +2928,6 @@ async function resetLogin(sid, name) {
   toast(r.message, r.success ? 'ok' : 'err');
 }
 
-/* ============================================================
-   HASIL UJIAN (DENGAN FILTER KELAS & EKSPOR EXCEL/CSV)
-   ============================================================ */
 async function pageResults() {
   await loadAdminBundle();
   const exams = S.bundle.exams || [];
@@ -2989,7 +2938,7 @@ async function pageResults() {
     + exams.map(e => '<option value="' + esc(e.ExamID) + '">' + esc(e.ExamTitle) + ' (' + esc(e.SubjectName) + ')</option>').join('') + '</select>'
     + '<select id="resClass" onchange="loadResults()"><option value="">Semua Kelas</option>'
     + classes.map(c => '<option value="' + esc(c.ClassID) + '">' + esc(c.ClassName) + '</option>').join('') + '</select>'
-    + '<button class="btn btn-primary btn-sm" onclick="exportResultsExcel()">⬇ Ekspor Excel (.xlsx)</button></div>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="exportResultsExcel()">⬇ Ekspor Excel (.xlsx)</button></div>'
     + '<div id="resBody"></div>';
   $('mainArea').innerHTML = h;
   loadResults();
@@ -3056,9 +3005,6 @@ function exportResultsExcel() {
   toast('File Excel hasil ujian diunduh', 'ok');
 }
 
-/* ============================================================
-   HAPUS HISTORY UJIAN (RESET PENGERJAAN / RIWAYAT)
-   ============================================================ */
 async function pageHistory() {
   await loadAdminBundle();
   const exams = S.bundle.exams || [];
@@ -3070,7 +3016,7 @@ async function pageHistory() {
     + exams.map(e => '<option value="' + esc(e.ExamID) + '">' + esc(e.ExamTitle) + ' (' + esc(e.SubjectName) + ')</option>').join('') + '</select></div>'
     + '<div class="field"><label>Pilih Siswa Tertentu (kosongkan jika ingin menghapus seluruh peserta pada ujian di atas)</label><select id="hStu"><option value="">— Semua Peserta pada Ujian Terpilih —</option>'
     + students.map(s => '<option value="' + esc(s.StudentID) + '">' + esc(s.FullName) + ' — NIS ' + esc(s.NIS) + ' (' + esc(s.ClassName) + ')</option>').join('') + '</select></div>'
-    + '<button class="btn btn-danger" onclick="doDeleteHistory()">↺ Reset & Hapus History Ujian</button></div>';
+    + '<button type="button" class="btn btn-danger" onclick="doDeleteHistory()">↺ Reset & Hapus History Ujian</button></div>';
   $('mainArea').innerHTML = h;
 }
 
@@ -3083,9 +3029,6 @@ async function doDeleteHistory() {
   toast(r.message, r.success ? 'ok' : 'err');
 }
 
-/* ============================================================
-   BACKUP & RESTORE
-   ============================================================ */
 async function pageBackup() {
   const r = await api('listBackups');
   const list = r.backups || [];
@@ -3094,11 +3037,11 @@ async function pageBackup() {
     + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:6px">Buat Cadangan (Backup)</h3>'
     + '<p style="font-size:13px;color:var(--ink-3);margin-bottom:14px">Menyimpan snapshot seluruh data siswa, guru, kelas, mapel, bank soal, jadwal sesi, dan denah ruang.</p>'
     + '<div class="field"><label>Label / Nama Backup</label><input id="bkName" placeholder="mis. Backup Pra-Simulasi TKA"></div>'
-    + '<button class="btn btn-primary" onclick="doBackup()">💾 Buat Backup Sekarang</button></div>'
+    + '<button type="button" class="btn btn-primary" onclick="doBackup()">💾 Buat Backup Sekarang</button></div>'
     + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:6px">Pulihkan dari File (.json)</h3>'
     + '<p style="font-size:13px;color:var(--ink-3);margin-bottom:14px">Unggah file backup JSON untuk memulihkan data ke database. Data yang sudah ada tetap aman.</p>'
     + '<div class="field"><label>Pilih File JSON Backup</label><input type="file" id="restoreFile" accept=".json"></div>'
-    + '<button class="btn btn-ghost" onclick="doRestoreFile()">⬆ Restore dari File</button></div>'
+    + '<button type="button" class="btn btn-ghost" onclick="doRestoreFile()">⬆ Restore dari File</button></div>'
     + '</div>';
 
   h += '<div class="card"><div class="card-head"><div><h3>Arsip Backup Tersimpan di Server</h3><p>' + list.length + ' titik pemulihan</p></div></div>'
@@ -3111,9 +3054,9 @@ async function pageBackup() {
       h += '<tr><td><b>' + esc(b.BackupName) + '</b></td><td>' + fmtDT(b.CreatedAt) + '</td>'
         + '<td>' + esc(b.CreatedBy||'admin') + '</td><td>' + Math.max(1, Math.round((b.size||0)/1024)) + ' KB</td>'
         + '<td style="text-align:right;white-space:nowrap">'
-        + '<button class="btn btn-ghost btn-xs" onclick="downloadBackup(\'' + b.BackupID + '\')">⬇ Unduh JSON</button> '
-        + '<button class="btn btn-primary btn-xs" onclick="restoreBackup(\'' + b.BackupID + '\')">↻ Restore</button> '
-        + '<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delBackup(\'' + b.BackupID + '\')">Hapus</button>'
+        + '<button type="button" class="btn btn-ghost btn-xs" onclick="downloadBackup(\'' + b.BackupID + '\')">⬇ Unduh JSON</button> '
+        + '<button type="button" class="btn btn-primary btn-xs" onclick="restoreBackup(\'' + b.BackupID + '\')">↻ Restore</button> '
+        + '<button type="button" class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="delBackup(\'' + b.BackupID + '\')">Hapus</button>'
         + '</td></tr>';
     });
   }
@@ -3168,9 +3111,6 @@ function doRestoreFile() {
   rd.readAsText(f);
 }
 
-/* ============================================================
-   PENGATURAN SISTEM (LOGO SEKOLAH, TOKEN 5 MENIT, MODE EXAMBRO)
-   ============================================================ */
 function applySchoolBranding() {
   const s = S.settings || {};
   if (s.SCHOOL_NAME) {
@@ -3232,7 +3172,7 @@ async function pageSettings() {
     + ['Ganjil','Genap'].map(z => '<option' + ((s.SEMESTER||'Ganjil')===z?' selected':'') + '>' + z + '</option>').join('')
     + '</select></div></div>'
     + '<div class="grid g2">' + fld('Judul Asesmen', 'stTitle', s.EXAM_TITLE) + fld('Subjudul Asesmen', 'stSub', s.EXAM_SUBTITLE) + '</div>'
-    + '<button class="btn btn-primary" onclick="saveSettings()">💾 Simpan Pengaturan</button></div>'
+    + '<button type="button" class="btn btn-primary" onclick="saveSettings()">💾 Simpan Pengaturan</button></div>'
 
     + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:10px">Keamanan Browser CBT & Token Otomatis</h3>'
     + '<div class="field"><label>Keamanan Browser CBT (Mode Exambro)</label><select id="stExambro">'
@@ -3248,7 +3188,7 @@ async function pageSettings() {
     + '<div class="field"><label>Password Lama</label><input type="password" id="pwOld" placeholder="Password saat ini"></div>'
     + '<div class="field"><label>Password Baru</label><input type="password" id="pwNew" placeholder="Minimal 6 karakter"></div>'
     + '<div class="field"><label>Konfirmasi Password Baru</label><input type="password" id="pwNew2" placeholder="Ulangi password baru"></div>'
-    + '<button class="btn btn-ghost" onclick="changePassword()">Perbarui Password</button>'
+    + '<button type="button" class="btn btn-ghost" onclick="changePassword()">Perbarui Password</button>'
     + '</div></div>';
   $('mainArea').innerHTML = h;
 }
@@ -3289,9 +3229,6 @@ async function changePassword() {
   else toast(r.message, 'err');
 }
 
-/* ============================================================
-   SISWA — BERANDA & KONFIRMASI DATA PESERTA (ALA ANBK / TKA)
-   ============================================================ */
 async function renderStudentHome() {
   const r = await api('getStudentDashboardBundle');
   if (!r.success) { toast(r.message || 'Gagal memuat data peserta', 'err'); return; }
@@ -3309,36 +3246,41 @@ async function renderStudentHome() {
     + '<div><span>NIS / Username</span><b>' + esc(st.NIS || '—') + '</b></div>'
     + '<div><span>Kelas / Jurusan</span><b>' + esc(st.ClassName || '—') + (st.Major?' · '+esc(st.Major):'') + '</b></div>'
     + '<div><span>Agama</span><b>' + esc(st.Religion || 'ISLAM') + '</b></div>'
-    + '<div><span>Ruang / No. Kursi</span><b>' + esc(rm.RoomName || 'Belum diatur') + (rm.SeatNo?' · '+esc(rm.SeatNo):'') + '</b></div>'
+    + '<div><span>Ruang & Kursi</span><b>' + esc(rm.RoomName || 'Belum diatur') + (rm.SeatNo?' ('+esc(rm.SeatNo)+')':'') + '</b></div>'
     + '</div></div>';
 
-  h += '<h3 style="font-size:16px;font-weight:800;color:var(--navy-900);margin-bottom:12px">Daftar Ujian / Asesmen Tersedia</h3>';
+  h += '<h3 style="font-size:16px;font-weight:800;color:var(--navy-900);margin-bottom:12px">Daftar Ujian / Tes Aktif Anda</h3>';
 
   if (!exams.length) {
-    h += '<div class="card"><div class="empty"><div class="ic">📝</div><h4>Belum ada ujian aktif untuk sesi/kelas Anda</h4>'
-      + '<p>Hubungi Proktor Ruang jika jadwal sesi atau kelas Anda belum diaktifkan.</p></div></div>';
+    h += '<div class="card"><div class="empty"><div class="ic">📝</div><h4>Belum ada jadwal ujian aktif untuk Anda</h4>'
+      + '<p>Pastikan sesi & kelas/peserta Anda sudah diaktifkan oleh Proktor, atau hubungi pengawas ruang.</p></div></div>';
   } else {
     exams.forEach(e => {
       const att = e.attempt;
       const done = att && att.Status === 'SUBMITTED';
       const prog = att && att.Status === 'IN_PROGRESS';
-      h += '<div class="exam-card"><div class="exam-ic">' + esc((e.SubjectName||'U')[0]) + '</div>'
-        + '<div class="exam-info"><h4>' + esc(e.ExamTitle) + ' <span class="badge blue" style="margin-left:6px">' + esc(e.SubjectName) + '</span></h4>'
-        + '<div class="m"><span>⏱ ' + (e.DurationMinutes||0) + ' Menit</span><span>❓ ' + (e.QuestionCount||0) + ' Soal</span>'
-        + (e.SessionName ? '<span>🗓 ' + esc(e.SessionName) + ' (' + fmtTime(e.StartTime) + '–' + fmtTime(e.EndTime) + ')</span>' : '')
-        + (e.SessionMode ? '<span>Mode: <b>' + (e.SessionMode==='JAM'?'Mode Jam':'Mode Sesi') + '</b></span>' : '')
+      h += '<div class="exam-card"><div class="exam-ic">TKA</div><div class="exam-info">'
+        + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h4>' + esc(e.ExamTitle) + '</h4>'
+        + '<span class="badge blue">' + esc(e.SubjectName) + '</span>'
+        + (e.SessionName ? '<span class="badge gray">' + esc(e.SessionName) + '</span>' : '')
+        + (done ? '<span class="badge green">Selesai</span>' : prog ? '<span class="badge amber">Sedang Berjalan</span>' : '<span class="badge blue">Siap Dikerjakan</span>')
+        + '</div><div class="m">'
+        + '<span>⏱ Durasi: <b>' + (e.DurationMinutes||0) + ' menit</b></span>'
+        + '<span>📋 Jumlah Soal: <b>' + (e.QuestionCount||0) + ' soal</b></span>'
+        + (e.ExamDate ? '<span>📅 ' + fmtDate(e.ExamDate) + ' (' + fmtTime(e.StartTime) + '–' + fmtTime(e.EndTime) + ')</span>' : '')
         + '</div></div><div>';
 
       if (done) {
-        h += '<div style="text-align:right"><span class="badge green" style="font-size:12px;padding:5px 12px">✓ Sudah Selesai</span>';
-        if (String(e.ShowScore).toUpperCase() !== 'FALSE' && att.FinalGrade != null) {
-          h += '<div style="font-size:18px;font-weight:800;color:var(--navy-900);margin-top:4px">Nilai: ' + att.FinalGrade + '</div>';
+        if (String(e.ShowScore).toUpperCase() === 'TRUE' && e.result) {
+          h += '<div style="text-align:right"><div style="font-size:11px;color:var(--ink-3)">Nilai Anda</div>'
+            + '<div style="font-size:24px;font-weight:800;color:var(--navy-900)">' + e.result.FinalGrade + '</div>'
+            + '<span class="badge ' + (e.result.IsPassed==='TUNTAS'?'green':'red') + '">' + esc(e.result.IsPassed) + '</span></div>';
+        } else {
+          h += '<span class="badge green">Sudah Dikumpulkan</span>';
         }
-        h += '</div>';
-      } else if (prog) {
-        h += '<button class="btn btn-primary" onclick="openConfirmModal(\'' + e.ExamID + '\', true)">▶ Lanjutkan Ujian</button>';
       } else {
-        h += '<button class="btn btn-primary" onclick="openConfirmModal(\'' + e.ExamID + '\', false)">Mulai Ujian →</button>';
+        h += '<button type="button" class="btn btn-primary" onclick="openConfirmModal(\'' + e.ExamID + '\')">'
+          + (prog ? 'Lanjutkan Ujian →' : 'Konfirmasi & Mulai →') + '</button>';
       }
       h += '</div></div>';
     });
@@ -3346,57 +3288,51 @@ async function renderStudentHome() {
   h += '</div>';
   $('mainArea').innerHTML = h;
   window._stuExams = exams;
-  window._stuProfile = { student: st, room: rm };
+  window._stuProfile = { student: st, roomInfo: rm };
 }
 
-function openConfirmModal(examId, isResume) {
+function openConfirmModal(examId) {
   const e = (window._stuExams||[]).find(x => x.ExamID === examId);
   const st = window._stuProfile?.student || {};
-  const rm = window._stuProfile?.room || {};
-  const needToken = Boolean((e && e.Token) || (e && e.SessionToken));
+  const rm = window._stuProfile?.roomInfo || {};
+  const needToken = !!(e?.Token || e?.SessionToken);
 
   const html = '<div class="modal"><div class="modal-head"><div><h3>Konfirmasi Data Peserta Ujian</h3>'
-    + '<p>' + esc(e?.ExamTitle || '') + '</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Periksa identitas & masukkan token rilis dari proktor</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
-    + '<table style="width:100%;font-size:13px;background:#f8fafc;border-radius:10px;padding:10px;margin-bottom:14px">'
-    + '<tr><td style="padding:5px 10px;color:var(--ink-3)">Nama Peserta</td><td style="padding:5px 10px"><b>' + esc(st.FullName||'') + '</b></td></tr>'
-    + '<tr><td style="padding:5px 10px;color:var(--ink-3)">NIS / Kelas</td><td style="padding:5px 10px">' + esc(st.NIS||'') + ' · ' + esc(st.ClassName||'') + '</td></tr>'
-    + '<tr><td style="padding:5px 10px;color:var(--ink-3)">Agama</td><td style="padding:5px 10px"><span class="badge purple">' + esc(st.Religion||'ISLAM') + '</span></td></tr>'
-    + '<tr><td style="padding:5px 10px;color:var(--ink-3)">Ruang / Kursi</td><td style="padding:5px 10px">' + esc(rm.RoomName||'—') + (rm.SeatNo?' · Kursi '+esc(rm.SeatNo):'') + '</td></tr>'
-    + '<tr><td style="padding:5px 10px;color:var(--ink-3)">Durasi / Jumlah Soal</td><td style="padding:5px 10px"><b>' + (e?.DurationMinutes||0) + ' Menit</b> · ' + (e?.QuestionCount||0) + ' Soal</td></tr>'
+    + '<div class="alert alert-info"><div><b>Mata Pelajaran:</b> ' + esc(e?.SubjectName||'') + ' (' + esc(e?.ExamTitle||'') + ')<br>'
+    + '<b>Waktu:</b> ' + (e?.DurationMinutes||0) + ' menit · <b>Agama Peserta:</b> ' + esc(st.Religion||'ISLAM') + '</div></div>'
+    + '<table style="width:100%;font-size:13px;margin-bottom:14px">'
+    + '<tr><td style="padding:4px 0;color:var(--ink-3);width:120px">Nama Peserta</td><td>: <b>' + esc(st.FullName||'') + '</b></td></tr>'
+    + '<tr><td style="padding:4px 0;color:var(--ink-3)">NIS / Kelas</td><td>: ' + esc(st.NIS||'') + ' · ' + esc(st.ClassName||'') + '</td></tr>'
+    + '<tr><td style="padding:4px 0;color:var(--ink-3)">Ruang / Kursi</td><td>: ' + esc(rm.RoomName||'—') + (rm.SeatNo?' ('+esc(rm.SeatNo)+')':'') + '</td></tr>'
     + '</table>'
-    + (needToken && !isResume
-        ? '<div class="field"><label>Token Rilis dari Proktor</label><input id="tokInp" placeholder="Masukkan token ujian" style="text-transform:uppercase;font-weight:800;letter-spacing:2px"></div>'
-        : '')
-    + '<label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;font-size:12.5px;color:var(--ink-2)">'
-    + '<input type="checkbox" id="chkAgree" checked style="margin-top:3px"> Saya menyatakan identitas di atas benar milik saya dan siap mengerjakan ujian dengan jujur.</label>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button class="btn btn-primary" id="btnStartNow" onclick="launchExam(\'' + examId + '\')">' + (isResume?'Lanjutkan Sekarang':'Mulai Mengerjakan') + '</button></div></div>';
+    + (needToken
+      ? '<div class="field"><label>Token Rilis Ujian (Dari Proktor)</label>'
+        + '<input id="cfmToken" placeholder="Ketik token rilis (huruf kapital)" style="text-transform:uppercase;font-weight:800;letter-spacing:2px"></div>'
+      : '')
+    + '<label style="display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--ink-2);cursor:pointer">'
+    + '<input type="checkbox" id="cfmAgree" checked style="margin-top:3px"> Saya menyatakan data di atas benar dan akan mengerjakan ujian dengan jujur.</label>'
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
+    + '<button type="button" class="btn btn-primary" id="btnStartExam" onclick="startExam(\'' + examId + '\')">Mulai Kerjakan Soal</button></div></div>';
   openModal(html);
 }
 
-async function launchExam(examId) {
-  if (!$('chkAgree').checked) { toast('Centang pernyataan konfirmasi terlebih dahulu', 'err'); return; }
-  const tok = $('tokInp') ? $('tokInp').value.trim().toUpperCase() : '';
-  const btn = $('btnStartNow'); btn.disabled = true; btn.textContent = 'Menyiapkan soal…';
+async function startExam(examId) {
+  if (!$('cfmAgree').checked) { toast('Centang pernyataan kejujuran terlebih dahulu', 'err'); return; }
+  const tok = $('cfmToken') ? $('cfmToken').value.trim().toUpperCase() : '';
+  const btn = $('btnStartExam'); btn.disabled = true; btn.textContent = 'Menyiapkan soal…';
   try {
-    const r = await api('startExamSession', { ExamID: examId, token: tok });
-    if (!r.success) {
-      toast(r.message || 'Gagal memulai ujian', 'err');
-      btn.disabled = false; btn.textContent = 'Mulai Mengerjakan';
-      return;
-    }
+    const r = await api('startExamAttempt', { examId, token: tok });
+    if (!r.success) { toast(r.message || 'Tidak dapat memulai ujian', 'err'); btn.disabled = false; btn.textContent = 'Mulai Kerjakan Soal'; return; }
     closeModal();
     enterExamRoom(r);
   } catch (err) {
-    toast('Gagal memulai ujian: ' + err.message, 'err');
-    btn.disabled = false; btn.textContent = 'Mulai Mengerjakan';
+    toast(err.message, 'err');
+    btn.disabled = false; btn.textContent = 'Mulai Kerjakan Soal';
   }
 }
 
-/* ============================================================
-   RUANG UJIAN SISWA — ALA ANBK / TKA (DENGAN RAGU-RAGU & UKURAN HURUF)
-   ============================================================ */
 function setQFont(px, btnId) {
   document.documentElement.style.setProperty('--q-fs', px + 'px');
   ['fsSm','fsMd','fsLg'].forEach(id => $(id)?.classList.remove('active'));
@@ -3407,34 +3343,188 @@ function enterExamRoom(data) {
   S.exam = data.exam;
   S.questions = data.questions || [];
   S.answers = {};
-  (data.savedAnswers || []).forEach(a => {
-    let parsedAns = a.AnswerValue;
-    try { parsedAns = JSON.parse(a.AnswerValue); } catch (e) {}
-    S.answers[a.QuestionID] = { answer: parsedAns, doubt: String(a.IsDoubtful).toUpperCase() === 'TRUE' };
+  (data.answers || []).forEach(a => {
+    let val = a.AnswerValue;
+    try { val = JSON.parse(val); } catch (e) {}
+    S.answers[a.QuestionID] = { answer: val, doubt: String(a.IsDoubt).toUpperCase() === 'TRUE' };
   });
   S.curQ = 0;
-  S.violations = Number(data.attempt?.CheatViolations || 0);
+  S.violations = Number(data.attempt?.Violations || 0);
   S.submitting = false;
+  S.deadline = Date.now() + Number(data.remainingSeconds || 0) * 1000;
 
-  const endMs = data.endTimeMs || (Date.now() + (data.remainingSeconds || 3600) * 1000);
-  S.deadline = endMs;
-
-  $('examRoom').style.display = 'flex';
   $('erTitle').textContent = S.exam.ExamTitle;
   $('erSub').textContent = S.exam.SubjectName + ' · ' + S.questions.length + ' Soal';
-  $('erStudent').textContent = (S.session.FullName || '') + ' (' + (S.session.NIS || '') + ')';
-  $('erStudentTop').textContent = 'Peserta: ' + (S.session.FullName || '') + ' · ' + (S.session.ClassName || '');
+  $('erStudent').textContent = (S.session.FullName || '') + ' · ' + (S.session.ClassName || '');
+  $('erStudentTop').textContent = (S.session.FullName || '') + ' (' + (S.session.NIS || '') + ')';
 
-  renderGrid();
+  $('examRoom').style.display = 'flex';
   renderQuestion();
+  renderGrid();
   startTimer();
+  startAutosave();
   bindAntiCheat();
+}
+
+function renderQuestion() {
+  const qs = S.questions;
+  const area = $('erQArea');
+  if (!qs.length) {
+    area.innerHTML = '<div class="q-card"><div class="empty"><div class="ic">❓</div><h4>Belum ada soal tersedia untuk profil Anda</h4>'
+      + '<p>Hubungi proktor jika soal untuk mata pelajaran/agama Anda belum disusun.</p></div></div>';
+    return;
+  }
+  const q = qs[S.curQ];
+  const ans = S.answers[q.QuestionID] || { answer: null, doubt: false };
+  const val = ans.answer;
+
+  let body = '';
+  if (q.QuestionType === 'ESSAY') {
+    body = '<textarea class="essay-area" placeholder="Tulis jawaban uraian Anda di sini…" oninput="setEssay(\'' + q.QuestionID + '\',this.value)">' + esc(val||'') + '</textarea>';
+  } else if (q.QuestionType === 'PGK') {
+    const arr = Array.isArray(val) ? val : [];
+    body = '<div style="font-size:12.5px;color:var(--ink-3);margin-bottom:10px;font-weight:700">Pilihan Ganda Kompleks — boleh memilih lebih dari satu jawaban:</div>'
+      + (q.options||[]).map(o => {
+        const on = arr.includes(o.OptionLabel);
+        return '<div class="opt' + (on?' sel':'') + '" onclick="togglePGK(\'' + q.QuestionID + '\',\'' + esc(o.OptionLabel) + '\')">'
+          + '<div class="lbl" style="border-radius:6px">' + (on?'✓':esc(o.OptionLabel)) + '</div>'
+          + '<div class="txt">' + esc(o.OptionText) + (o.OptionImageURL?'<img src="'+esc(o.OptionImageURL)+'">':'') + '</div></div>';
+      }).join('');
+  } else {
+    body = (q.options||[]).map(o => {
+      const on = val === o.OptionLabel;
+      return '<div class="opt' + (on?' sel':'') + '" onclick="setPG(\'' + q.QuestionID + '\',\'' + esc(o.OptionLabel) + '\')">'
+        + '<div class="lbl">' + esc(o.OptionLabel) + '</div>'
+        + '<div class="txt">' + esc(o.OptionText) + (o.OptionImageURL?'<img src="'+esc(o.OptionImageURL)+'">':'') + '</div></div>';
+    }).join('');
+  }
+
+  area.innerHTML = '<div class="q-card"><div class="q-top-meta">'
+    + '<div class="q-num">SOAL NOMOR ' + (S.curQ + 1) + ' DARI ' + qs.length + '</div>'
+    + '<label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px;font-weight:700;color:#92400e;background:var(--amber-bg);padding:5px 12px;border-radius:8px;border:1px solid #fde68a">'
+    + '<input type="checkbox"' + (ans.doubt?' checked':'') + ' onchange="toggleDoubt(\'' + q.QuestionID + '\')"> Ragu-ragu</label></div>'
+    + '<div class="q-text">' + esc(q.QuestionText) + (q.QuestionImageURL?'<img src="'+esc(q.QuestionImageURL)+'">':'') + '</div>'
+    + body
+    + '<div class="q-nav">'
+    + '<button type="button" class="btn btn-ghost" onclick="goQ(' + (S.curQ-1) + ')"' + (S.curQ===0?' disabled':'') + '>← Soal Sebelumnya</button>'
+    + '<button type="button" class="btn btn-ghost" style="color:var(--red)" onclick="clearAns(\'' + q.QuestionID + '\')">Hapus Pilihan</button>'
+    + (S.curQ < qs.length - 1
+      ? '<button type="button" class="btn btn-primary" onclick="goQ(' + (S.curQ+1) + ')">Soal Berikutnya →</button>'
+      : '<button type="button" class="btn btn-success" onclick="confirmFinish()">✓ Selesai & Kumpulkan</button>')
+    + '</div></div>';
+}
+
+function hasAnswered(qid) {
+  const v = S.answers[qid]?.answer;
+  if (v == null) return false;
+  if (Array.isArray(v)) return v.length > 0;
+  return String(v).trim() !== '';
+}
+
+function renderGrid() {
+  const qs = S.questions;
+  let doneCnt = 0;
+  $('erGrid').innerHTML = qs.map((q, i) => {
+    const a = S.answers[q.QuestionID] || {};
+    const ok = hasAnswered(q.QuestionID);
+    if (ok) doneCnt++;
+    const cls = ['q-dot'];
+    if (a.doubt) cls.push('doubt');
+    else if (ok) cls.push('done');
+    if (i === S.curQ) cls.push('cur');
+    return '<button type="button" class="' + cls.join(' ') + '" onclick="goQ(' + i + ')">' + (i+1) + '</button>';
+  }).join('');
+  const pct = qs.length ? Math.round(doneCnt / qs.length * 100) : 0;
+  $('erProg').style.width = pct + '%';
+  $('erProgTxt').textContent = doneCnt + ' dari ' + qs.length + ' soal terjawab (' + pct + '%)';
+}
+
+function goQ(i) {
+  if (i < 0 || i >= S.questions.length) return;
+  S.curQ = i;
+  renderQuestion();
+  renderGrid();
+}
+
+function markDirty(qid) {
+  renderGrid();
+  $('erSaveState').textContent = 'Menyimpan…';
+  queueSave(qid);
+}
+
+function setPG(qid, lbl) {
+  const cur = S.answers[qid] || { answer: null, doubt: false };
+  cur.answer = cur.answer === lbl ? null : lbl;
+  S.answers[qid] = cur;
+  renderQuestion();
+  markDirty(qid);
+}
+
+function togglePGK(qid, lbl) {
+  const cur = S.answers[qid] || { answer: [], doubt: false };
+  const arr = Array.isArray(cur.answer) ? [...cur.answer] : [];
+  const idx = arr.indexOf(lbl);
+  if (idx >= 0) arr.splice(idx, 1); else arr.push(lbl);
+  cur.answer = arr;
+  S.answers[qid] = cur;
+  renderQuestion();
+  markDirty(qid);
+}
+
+function setEssay(qid, txt) {
+  const cur = S.answers[qid] || { answer: '', doubt: false };
+  cur.answer = txt;
+  S.answers[qid] = cur;
+  markDirty(qid);
+}
+
+function toggleDoubt(qid) {
+  const cur = S.answers[qid] || { answer: null, doubt: false };
+  cur.doubt = !cur.doubt;
+  S.answers[qid] = cur;
+  markDirty(qid);
+}
+
+function clearAns(qid) {
+  const cur = S.answers[qid] || { answer: null, doubt: false };
+  cur.answer = null;
+  S.answers[qid] = cur;
+  renderQuestion();
+  markDirty(qid);
+}
+
+let _pendingQids = new Set();
+function queueSave(qid) {
+  if (qid) _pendingQids.add(qid);
+  clearTimeout(S.saveTimer);
+  S.saveTimer = setTimeout(flushAnswers, 600);
+}
+
+async function flushAnswers() {
+  if (!_pendingQids.size || !S.exam || S.submitting) return;
+  const qids = Array.from(_pendingQids);
+  _pendingQids.clear();
+  const items = qids.map(qid => {
+    const a = S.answers[qid] || {};
+    return { questionId: qid, answer: a.answer ?? '', isDoubt: !!a.doubt };
+  });
+  try {
+    await api('saveAnswerBatch', { examId: S.exam.ExamID, answers: items });
+    if ($('erSaveState')) $('erSaveState').textContent = '✓ Tersimpan ' + new Date().toLocaleTimeString('id-ID', {hour12:false});
+  } catch (e) {
+    qids.forEach(x => _pendingQids.add(x));
+    if ($('erSaveState')) $('erSaveState').textContent = '⚠ Gagal simpan, mencoba lagi…';
+  }
+}
+
+function startAutosave() {
+  if (S.saveTimer) clearInterval(S.saveTimer);
+  setInterval(() => { if (S.exam && !S.submitting && _pendingQids.size) flushAnswers(); }, 15000);
 }
 
 function startTimer() {
   stopTimer();
   const tick = () => {
-    if (S.submitting) return;
     const rem = Math.max(0, Math.floor((S.deadline - Date.now()) / 1000));
     $('erTime').textContent = hms(rem);
     const box = $('erTimer');
@@ -3443,8 +3533,7 @@ function startTimer() {
     else if (rem <= 300) box.classList.add('warn');
     if (rem <= 0) {
       stopTimer();
-      toast('Waktu ujian telah habis! Jawaban dikirim otomatis…', 'err');
-      submitExam(true);
+      submitExam(false);
     }
   };
   tick();
@@ -3452,217 +3541,72 @@ function startTimer() {
 }
 function stopTimer() { if (S.timerId) { clearInterval(S.timerId); S.timerId = null; } }
 
-function isAnswered(qid) {
-  const v = S.answers[qid]?.answer;
-  if (v == null) return false;
-  if (Array.isArray(v)) return v.length > 0;
-  return String(v).trim() !== '';
-}
-
-function renderGrid() {
-  let h = '', doneCnt = 0;
-  S.questions.forEach((q, i) => {
-    const ans = isAnswered(q.QuestionID);
-    const doubt = S.answers[q.QuestionID]?.doubt;
-    if (ans) doneCnt++;
-    const cls = ['q-dot'];
-    if (i === S.curQ) cls.push('cur');
-    if (doubt) cls.push('doubt');
-    else if (ans) cls.push('done');
-    h += '<button class="' + cls.join(' ') + '" onclick="goQ(' + i + ')">' + (i+1) + '</button>';
-  });
-  $('erGrid').innerHTML = h;
-  const tot = S.questions.length || 1;
-  $('erProg').style.width = Math.round(doneCnt / tot * 100) + '%';
-  $('erProgTxt').textContent = doneCnt + ' dari ' + S.questions.length + ' soal terjawab';
-}
-
-function goQ(idx) {
-  if (idx < 0 || idx >= S.questions.length) return;
-  S.curQ = idx;
-  renderGrid();
-  renderQuestion();
-}
-
-function renderQuestion() {
-  const q = S.questions[S.curQ];
-  if (!q) { $('erQArea').innerHTML = '<div class="empty"><h4>Tidak ada soal untuk kategori Anda</h4></div>'; return; }
-  const curAns = S.answers[q.QuestionID] || { answer: q.QuestionType === 'PGK' ? [] : '', doubt: false };
-
-  let h = '<div class="q-card">'
-    + '<div class="q-top-meta"><div class="q-num">SOAL NOMOR ' + (S.curQ + 1) + ' DARI ' + S.questions.length + '</div>'
-    + '<span class="badge gray">' + (q.QuestionType==='PGK'?'Pilihan Ganda Kompleks':q.QuestionType==='ESSAY'?'Uraian':'Pilihan Ganda') + '</span></div>'
-    + '<div class="q-text">' + esc(q.QuestionText);
-  if (q.QuestionImageURL) h += '<img src="' + esc(q.QuestionImageURL) + '" alt="gambar soal">';
-  h += '</div>';
-
-  if (q.QuestionType === 'ESSAY') {
-    h += '<textarea class="essay-area" placeholder="Ketik jawaban uraian Anda di sini…" oninput="setEssay(\'' + q.QuestionID + '\', this.value)">' + esc(curAns.answer || '') + '</textarea>';
-  } else if (q.QuestionType === 'PGK') {
-    const arr = Array.isArray(curAns.answer) ? curAns.answer : [];
-    (q.options || []).forEach(o => {
-      const sel = arr.includes(o.OptionLabel);
-      h += '<div class="opt' + (sel?' sel':'') + '" onclick="togglePGK(\'' + q.QuestionID + '\',\'' + esc(o.OptionLabel) + '\')">'
-        + '<div class="lbl" style="border-radius:6px">' + (sel?'✓':esc(o.OptionLabel)) + '</div>'
-        + '<div class="txt">' + esc(o.OptionText) + (o.OptionImageURL?'<img src="'+esc(o.OptionImageURL)+'" style="max-height:160px;margin-top:8px">':'') + '</div></div>';
-    });
-  } else {
-    (q.options || []).forEach(o => {
-      const sel = curAns.answer === o.OptionLabel;
-      h += '<div class="opt' + (sel?' sel':'') + '" onclick="pickPG(\'' + q.QuestionID + '\',\'' + esc(o.OptionLabel) + '\')">'
-        + '<div class="lbl">' + esc(o.OptionLabel) + '</div>'
-        + '<div class="txt">' + esc(o.OptionText) + (o.OptionImageURL?'<img src="'+esc(o.OptionImageURL)+'" style="max-height:160px;margin-top:8px">':'') + '</div></div>';
-    });
-  }
-
-  h += '<div class="q-nav">'
-    + '<button class="btn btn-ghost" onclick="goQ(' + (S.curQ - 1) + ')" ' + (S.curQ===0?'disabled':'') + '>← Soal Sebelumnya</button>'
-    + '<button class="btn btn-warning btn-sm" onclick="toggleDoubt(\'' + q.QuestionID + '\')">' + (curAns.doubt?'✓ Ditandai Ragu-ragu':'? Ragu-ragu') + '</button>'
-    + (S.curQ < S.questions.length - 1
-        ? '<button class="btn btn-primary" onclick="goQ(' + (S.curQ + 1) + ')">Soal Berikutnya →</button>'
-        : '<button class="btn btn-success" onclick="confirmFinish()">✓ Selesai & Kumpulkan</button>')
-    + '</div></div>';
-
-  $('erQArea').innerHTML = h;
-}
-
-function ensureAns(qid) {
-  if (!S.answers[qid]) S.answers[qid] = { answer: '', doubt: false };
-  return S.answers[qid];
-}
-
-function pickPG(qid, lbl) {
-  const a = ensureAns(qid);
-  a.answer = a.answer === lbl ? '' : lbl;
-  renderGrid(); renderQuestion(); queueSave(qid);
-}
-
-function togglePGK(qid, lbl) {
-  const a = ensureAns(qid);
-  if (!Array.isArray(a.answer)) a.answer = [];
-  const i = a.answer.indexOf(lbl);
-  if (i >= 0) a.answer.splice(i, 1); else a.answer.push(lbl);
-  renderGrid(); renderQuestion(); queueSave(qid);
-}
-
-function setEssay(qid, val) {
-  const a = ensureAns(qid);
-  a.answer = val;
-  renderGrid(); queueSave(qid);
-}
-
-function toggleDoubt(qid) {
-  const a = ensureAns(qid);
-  a.doubt = !a.doubt;
-  renderGrid(); renderQuestion(); queueSave(qid);
-}
-
-function queueSave(qid) {
-  $('erSaveState').textContent = '⏳ Menyimpan jawaban…';
-  clearTimeout(S.saveTimer);
-  S.saveTimer = setTimeout(() => flushSave(qid), 400);
-}
-
-async function flushSave(qid) {
-  if (!S.exam || S.submitting) return;
-  const q = S.questions.find(x => x.QuestionID === qid);
-  const a = S.answers[qid] || { answer: '', doubt: false };
-  try {
-    await api('saveStudentAnswer', {
-      ExamID: S.exam.ExamID, QuestionID: qid,
-      QuestionType: q?.QuestionType || 'PG',
-      answer: a.answer, isDoubtful: a.doubt
-    });
-    if ($('erSaveState')) $('erSaveState').textContent = '✓ Tersimpan di server · ' + new Date().toLocaleTimeString('id-ID');
-  } catch (e) {
-    if ($('erSaveState')) $('erSaveState').textContent = '⚠ Gagal simpan otomatis, mencoba lagi…';
-  }
-}
-
 function confirmFinish() {
-  const tot = S.questions.length;
-  const done = S.questions.filter(q => isAnswered(q.QuestionID)).length;
-  const doubt = S.questions.filter(q => S.answers[q.QuestionID]?.doubt).length;
-  const kosong = tot - done;
-
-  const html = '<div class="modal"><div class="modal-head"><div><h3>Konfirmasi Selesai Ujian</h3>'
-    + '<p>Periksa kembali ringkasan pengerjaan Anda</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
+  const total = S.questions.length;
+  const ansCnt = S.questions.filter(q => hasAnswered(q.QuestionID)).length;
+  const doubtCnt = S.questions.filter(q => S.answers[q.QuestionID]?.doubt).length;
+  const html = '<div class="modal"><div class="modal-head"><div><h3>Kumpulkan Jawaban Ujian?</h3>'
+    + '<p>Pastikan seluruh soal sudah diperiksa kembali</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div class="grid g3" style="margin-bottom:14px">'
-    + '<div class="stat"><div class="k">Terjawab</div><div class="v" style="color:var(--green)">' + done + '</div></div>'
-    + '<div class="stat"><div class="k">Ragu-ragu</div><div class="v" style="color:var(--amber)">' + doubt + '</div></div>'
-    + '<div class="stat"><div class="k">Kosong</div><div class="v" style="color:var(--red)">' + kosong + '</div></div>'
+    + statCard('Terjawab', ansCnt + '/' + total, '')
+    + statCard('Belum Dijawab', total - ansCnt, '')
+    + statCard('Ragu-ragu', doubtCnt, '')
     + '</div>'
-    + (kosong > 0 ? '<div class="alert alert-warn">Masih ada <b>' + kosong + ' soal</b> yang belum dijawab.</div>' : '')
+    + (total - ansCnt > 0 ? '<div class="alert alert-warn">Masih ada <b>' + (total - ansCnt) + ' soal</b> yang belum terjawab.</div>' : '')
     + '<p style="font-size:13px;color:var(--ink-2)">Setelah dikumpulkan, jawaban tidak dapat diubah lagi.</p>'
-    + '</div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Kembali Mengerjakan</button>'
-    + '<button class="btn btn-success" id="btnSubFinal" onclick="submitExam(false)">Ya, Kumpulkan Sekarang</button></div></div>';
+    + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Periksa Kembali</button>'
+    + '<button type="button" class="btn btn-success" onclick="closeModal();submitExam(false)">Ya, Kumpulkan Sekarang</button></div></div>';
   openModal(html);
 }
 
-async function submitExam(auto) {
-  if (S.submitting) return;
+async function submitExam(isForce) {
+  if (S.submitting || !S.exam) return;
   S.submitting = true;
   stopTimer();
   unbindAntiCheat();
-  closeModal();
-  const r = await api('submitExam', { ExamID: S.exam.ExamID, auto });
-  $('examRoom').style.display = 'none';
-  S.exam = null;
-  if (r.success) {
-    const show = String(r.showScore).toUpperCase() !== 'FALSE';
-    openModal('<div class="modal"><div class="modal-head"><div><h3>Ujian Selesai</h3></div></div>'
-      + '<div class="modal-body" style="text-align:center;padding:24px">'
-      + '<div style="font-size:44px;margin-bottom:10px">🎉</div>'
-      + '<h4 style="font-size:18px;font-weight:800;margin-bottom:6px">Jawaban Anda Telah Tercatat</h4>'
-      + '<p style="color:var(--ink-3);font-size:13px;margin-bottom:16px">' + esc(r.message) + '</p>'
-      + (show && r.finalGrade != null
-          ? '<div class="stat blue" style="max-width:240px;margin:0 auto 14px"><div class="k">Nilai Akhir</div><div class="v">' + r.finalGrade + '</div><div class="d">' + esc(r.status||'') + '</div></div>'
-          : '<div class="alert alert-info">Nilai akan diumumkan oleh guru/proktor.</div>')
-      + '</div><div class="modal-foot"><button class="btn btn-primary btn-block" onclick="closeModal();renderStudentHome()">Kembali ke Beranda</button></div></div>', { locked: true });
-  } else {
-    toast(r.message || 'Gagal mengumpulkan ujian', 'err');
-    renderStudentHome();
+  await flushAnswers();
+  try {
+    const r = await api('submitExamAttempt', { examId: S.exam.ExamID, isForce: !!isForce });
+    $('examRoom').style.display = 'none';
+    S.exam = null;
+    toast(r.message || 'Ujian berhasil dikumpulkan', 'ok');
+    await renderStudentHome();
+  } catch (err) {
+    S.submitting = false;
+    toast('Gagal mengumpulkan: ' + err.message, 'err');
   }
 }
 
-let _acBound = false;
-function onVis() {
-  if (!S.exam || S.submitting || document.visibilityState !== 'hidden') return;
-  if ((S.settings.EXAMBRO_MODE || 'FALSE') === 'TRUE') return;
-  recordViolation('Berpindah tab atau meminimalkan jendela ujian');
-}
-function onBlur() {
-  if (!S.exam || S.submitting) return;
-  if ((S.settings.EXAMBRO_MODE || 'FALSE') === 'TRUE') return;
-  if (document.activeElement && document.activeElement.tagName === 'IFRAME') return;
-  recordViolation('Kehilangan fokus jendela ujian');
-}
+let _cheatHandler = null;
 function bindAntiCheat() {
-  if (_acBound || (S.settings.EXAMBRO_MODE || 'FALSE') === 'TRUE') return;
-  _acBound = true;
-  document.addEventListener('visibilitychange', onVis);
-  window.addEventListener('blur', onBlur);
+  unbindAntiCheat();
+  if ((S.settings.EXAMBRO_MODE || 'FALSE') === 'TRUE') return;
+  const maxV = Number(S.exam?.MaxCheatViolations || 0);
+  if (!maxV) return;
+  _cheatHandler = async () => {
+    if (!S.exam || S.submitting || document.hidden === false) return;
+    try {
+      const r = await api('recordCheatViolation', { examId: S.exam.ExamID, reason: 'Berpindah tab / keluar jendela ujian' });
+      S.violations = r.violations || (S.violations + 1);
+      if (r.autoSubmitted) {
+        toast('Batas pelanggaran tercapai. Ujian dikumpulkan otomatis.', 'err');
+        submitExam(true);
+      } else {
+        toast('Peringatan! Terdeteksi keluar dari halaman ujian (' + S.violations + '/' + maxV + ')', 'err');
+      }
+    } catch (e) {}
+  };
+  document.addEventListener('visibilitychange', _cheatHandler);
 }
 function unbindAntiCheat() {
-  _acBound = false;
-  document.removeEventListener('visibilitychange', onVis);
-  window.removeEventListener('blur', onBlur);
-}
-async function recordViolation(reason) {
-  S.violations++;
-  const maxV = Number(S.exam?.MaxCheatViolations || 0);
-  toast('Peringatan #' + S.violations + ': ' + reason + (maxV ? ' (Batas ' + maxV + 'x)' : ''), 'err');
-  try {
-    const r = await api('reportCheatViolation', { ExamID: S.exam.ExamID, reason });
-    if (r.autoSubmitted) {
-      toast('Batas pelanggaran tercapai! Ujian dikumpulkan otomatis.', 'err');
-      submitExam(true);
-    }
-  } catch (e) {}
+  if (_cheatHandler) { document.removeEventListener('visibilitychange', _cheatHandler); _cheatHandler = null; }
 }
 
-tryRestore();
+window.addEventListener('DOMContentLoaded', () => {
+  switchLoginTab('SISWA');
+  tryRestore();
+});
 </script>
 </body>
 </html>
