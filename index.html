@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TKA 2026 — Sistem Ujian Berbasis Komputer (CBT Pusmendik Style)</title>
+<title>TKA — Sistem Ujian Berbasis Komputer (CBT Pusmendik Style)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -29,7 +29,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 button{cursor:pointer;border:none;background:none}
 .hidden{display:none!important}
 
-/* ---------- LOGIN ALA ANBK / TKA 2026 ---------- */
+/* ---------- LOGIN ALA ANBK / TKA ---------- */
 #loginScreen{min-height:100vh;display:flex;flex-direction:column;background:linear-gradient(135deg,#09224b 0%,#123e82 55%,#1b5ec2 100%);position:relative;overflow-x:hidden}
 .tka-top-banner{background:rgba(7,26,56,.65);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.12);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;color:#fff;flex-wrap:wrap;gap:12px}
 .tka-brand{display:flex;align-items:center;gap:14px}
@@ -196,7 +196,7 @@ tbody tr:last-child td{border-bottom:none}
 .exam-info h4{font-size:15.5px;font-weight:800;color:var(--navy-900);margin-bottom:3px}
 .exam-info .m{font-size:12.5px;color:var(--ink-3);display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
 
-/* ---------- SISWA: RUANG UJIAN TKA / ANBK 2026 ---------- */
+/* ---------- SISWA: RUANG UJIAN TKA / ANBK ---------- */
 #examRoom{position:fixed;inset:0;background:#eef2f6;z-index:100;display:none;flex-direction:column}
 .anbk-header{height:64px;background:linear-gradient(90deg,var(--navy-950),var(--navy-800));color:#fff;display:flex;align-items:center;padding:0 20px;gap:16px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .anbk-header .logo-box{display:flex;align-items:center;gap:10px}
@@ -314,8 +314,8 @@ tbody tr:last-child td{border-bottom:none}
 
   <div class="login-main">
     <div class="login-info">
-      <div class="tka-chip">● CBT PUSMENDIK STANDARD 2026</div>
-      <h1>Tes Kemampuan<br>Akademik 2026</h1>
+      <div class="tka-chip">● CBT PUSMENDIK STANDARD</div>
+      <h1>Tes Kemampuan<br>Akademik</h1>
       <p>Platform Computer Based Test (CBT) terintegrasi untuk pelaksanaan TKA dan ANBK sekolah. Mendukung penjadwalan sesi otomatis, soal lintas agama, serta pengawasan ruang real-time.</p>
       <div class="tka-steps">
         <div class="tka-step">
@@ -372,7 +372,7 @@ tbody tr:last-child td{border-bottom:none}
     <button class="x-btn no-print" onclick="toggleSidebar()" style="display:none;color:#fff" id="burger">☰</button>
     <div class="logo">
       <div class="logo-mark">TKA</div>
-      <div><b id="topSchool">SMA NEGERI 1 NUSANTARA</b><span id="topSub">TKA 2026 · CBT System</span></div>
+      <div><b id="topSchool">SMA NEGERI 1 NUSANTARA</b><span id="topSub">TKA · CBT System</span></div>
     </div>
     <div class="spacer"></div>
     <div class="server-clock no-print" id="topClock">--:--:-- WIB</div>
@@ -389,11 +389,11 @@ tbody tr:last-child td{border-bottom:none}
   </div>
 </div>
 
-<!-- ================= RUANG UJIAN SISWA (ALA ANBK / TKA 2026) ================= -->
+<!-- ================= RUANG UJIAN SISWA (ALA ANBK / TKA) ================= -->
 <div id="examRoom">
   <div class="anbk-header">
     <div class="logo-box">
-      <span class="badge-tka">TKA 2026</span>
+      <span class="badge-tka">TKA</span>
       <div>
         <div class="title" id="erTitle">Ujian Berbasis Komputer</div>
         <div class="sub" id="erSub">Mata Pelajaran</div>
@@ -600,7 +600,7 @@ async function enterApp() {
   $('userAv').textContent = initials(s.FullName || s.Username);
   $('userRole').textContent = s.Role === 'SISWA' ? 'Peserta TKA' : (s.IsAdmin ? 'Proktor Utama' : 'Guru / Pengawas');
   $('topSchool').textContent = S.settings.SCHOOL_NAME || 'SMA NEGERI 1 NUSANTARA';
-  $('topSub').textContent = (S.settings.EXAM_TITLE || 'TKA 2026') + ' · CBT System';
+  $('topSub').textContent = (S.settings.EXAM_TITLE || 'TKA') + ' · CBT System';
 
   if (s.Role === 'SISWA') {
     $('sidebar').style.display = 'none';
@@ -713,7 +713,7 @@ function fld(label, id, val, type, ph) {
 }
 
 /* ============================================================
-   DASHBOARD — STATUS TES & TOKEN RILIS ALA ANBK / TKA 2026
+   DASHBOARD — STATUS TES & TOKEN RILIS ALA ANBK / TKA
    ============================================================ */
 async function pageDashboard() {
   await loadAdminBundle();
@@ -722,7 +722,7 @@ async function pageDashboard() {
   const sessions = S.bundle.sessions || [];
   const activeSess = sessions.find(s => s.Status === 'Aktif') || sessions[0];
 
-  let h = head('Status Tes & Token Rilis', 'Panel Kontrol Proktor ' + (S.settings.EXAM_TITLE || 'TKA 2026'),
+  let h = head('Status Tes & Token Rilis', 'Panel Kontrol Proktor ' + (S.settings.EXAM_TITLE || 'TKA'),
     '<button class="btn btn-ghost btn-sm" onclick="navigate(\'cards\')">🪪 Kartu Peserta</button>'
     + '<button class="btn btn-primary btn-sm" onclick="navigate(\'sessions\')">+ Atur Sesi Ujian</button>');
 
@@ -860,7 +860,7 @@ function downloadStudentTemplate() {
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'DataSiswa');
-  XLSX.writeFile(wb, 'Template_Import_Siswa_TKA2026.xlsx');
+  XLSX.writeFile(wb, 'Template_Import_Siswa_TKA.xlsx');
   toast('Template Excel siswa diunduh', 'ok');
 }
 
@@ -1162,7 +1162,7 @@ function downloadSubjectTemplate() {
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Mapel');
-  XLSX.writeFile(wb, 'Template_Import_Mapel_TKA2026.xlsx');
+  XLSX.writeFile(wb, 'Template_Import_Mapel_TKA.xlsx');
   toast('Template Excel mapel diunduh', 'ok');
 }
 
@@ -1426,7 +1426,7 @@ function openExamForm(id) {
   const html = '<div class="modal wide"><div class="modal-head"><div><h3>' + (e?'Edit':'Buat') + ' Paket Ujian</h3>'
     + '<p>Hubungkan mata pelajaran, bank soal, dan sesi ujian</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
-    + fld('Judul Ujian', 'exTitle', e?.ExamTitle, 'text', 'mis. TKA 2026 — Pendidikan Agama')
+    + fld('Judul Ujian', 'exTitle', e?.ExamTitle, 'text', 'mis. TKA — Pendidikan Agama')
     + '<div class="grid g2">'
     + '<div class="field"><label>Mata Pelajaran</label><select id="exSubj">'
     + '<option value="">— Pilih Mapel —</option>'
@@ -1890,7 +1890,7 @@ async function pageCards() {
   await loadAdminBundle();
   const students = S.bundle.students || [];
   const classes = S.bundle.classes || [];
-  let h = head('Kartu Login Peserta & Daftar Hadir', 'Cetak kartu login peserta ujian TKA 2026',
+  let h = head('Kartu Login Peserta & Daftar Hadir', 'Cetak kartu login peserta ujian TKA',
     '<button class="btn btn-primary btn-sm" onclick="window.print()">🖨 Cetak Kartu Peserta</button>');
   h += '<div class="toolbar no-print">'
     + '<select id="cardClass" onchange="renderCardsGrid()"><option value="">Semua Kelas</option>'
@@ -1910,7 +1910,7 @@ function renderCardsGrid() {
     return;
   }
   const school = S.settings.SCHOOL_NAME || 'SMA NEGERI 1 NUSANTARA';
-  const title = S.settings.EXAM_TITLE || 'TKA 2026';
+  const title = S.settings.EXAM_TITLE || 'TKA';
   let h = '<div class="kartu-grid">';
   list.forEach(s => {
     const pw = s.PlainPassword || '(Belum tercatat)';
@@ -2091,7 +2091,7 @@ function exportResultsExcel() {
   const ws = XLSX.utils.json_to_sheet(data);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'HasilUjian');
-  XLSX.writeFile(wb, 'Hasil_Ujian_TKA2026_' + new Date().toISOString().slice(0,10) + '.xlsx');
+  XLSX.writeFile(wb, 'Hasil_Ujian_TKA_' + new Date().toISOString().slice(0,10) + '.xlsx');
   toast('File Excel hasil ujian diunduh', 'ok');
 }
 
@@ -2128,11 +2128,11 @@ async function doDeleteHistory() {
 async function pageBackup() {
   const r = await api('listBackups');
   const list = r.backups || [];
-  let h = head('Backup & Restore Database', 'Cadangkan dan pulihkan seluruh data ujian TKA 2026', '');
+  let h = head('Backup & Restore Database', 'Cadangkan dan pulihkan seluruh data ujian TKA', '');
   h += '<div class="grid g2" style="margin-bottom:18px">'
     + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:6px">Buat Cadangan (Backup)</h3>'
     + '<p style="font-size:13px;color:var(--ink-3);margin-bottom:14px">Menyimpan snapshot seluruh data siswa, guru, kelas, mapel, bank soal, jadwal sesi, dan denah ruang.</p>'
-    + '<div class="field"><label>Label / Nama Backup</label><input id="bkName" placeholder="mis. Backup Pra-Simulasi TKA 2026"></div>'
+    + '<div class="field"><label>Label / Nama Backup</label><input id="bkName" placeholder="mis. Backup Pra-Simulasi TKA"></div>'
     + '<button class="btn btn-primary" onclick="doBackup()">💾 Buat Backup Sekarang</button></div>'
     + '<div class="card card-pad"><h3 style="font-size:15px;font-weight:800;margin-bottom:6px">Pulihkan dari File (.json)</h3>'
     + '<p style="font-size:13px;color:var(--ink-3);margin-bottom:14px">Unggah file backup JSON untuk memulihkan data ke database. Data yang sudah ada tetap aman.</p>'
@@ -2171,7 +2171,7 @@ async function downloadBackup(id) {
   const blob = new Blob([JSON.stringify(r.payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'Backup_TKA2026_' + new Date().toISOString().slice(0,10) + '.json';
+  a.download = 'Backup_TKA_' + new Date().toISOString().slice(0,10) + '.json';
   a.click();
   toast('File backup diunduh', 'ok');
 }
@@ -2239,7 +2239,7 @@ async function pageSettings() {
     + '<div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line-2)">'
     + '<h4 style="font-size:13px;font-weight:800;margin-bottom:8px">Informasi Server CBT</h4>'
     + '<div style="font-size:12.5px;color:var(--ink-3);line-height:1.9">'
-    + 'Versi Platform: <b>TKA 2026 CBT Pusmendik Standard</b><br>'
+    + 'Versi Platform: <b>TKA CBT Pusmendik Standard</b><br>'
     + 'Sinkronisasi Waktu: <b>' + esc(s.SERVER_TIME||'—') + '</b><br>'
     + 'Zona Waktu Aktif: <b>' + esc(s.TIMEZONE||'WIB') + '</b></div></div>'
     + '</div></div>';
@@ -2281,7 +2281,7 @@ async function renderStudentHome() {
   h += '<div class="stu-banner"><div>'
     + '<div style="font-size:11px;font-weight:700;color:#7dd3fc;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px">Kartu Identitas Peserta Aktif</div>'
     + '<h2>' + esc(st.FullName || 'Peserta Ujian') + '</h2>'
-    + '<p>' + esc(S.settings.EXAM_TITLE || 'TKA 2026') + ' · ' + esc(S.settings.SCHOOL_NAME || '') + '</p>'
+    + '<p>' + esc(S.settings.EXAM_TITLE || 'TKA') + ' · ' + esc(S.settings.SCHOOL_NAME || '') + '</p>'
     + '</div><div class="stu-id-card">'
     + '<div><span>NIS</span><b>' + esc(st.NIS||'—') + '</b></div>'
     + '<div><span>Kelas / Jurusan</span><b>' + esc(st.ClassName||'—') + (st.Major?' · '+esc(st.Major):'') + '</b></div>'
@@ -2327,7 +2327,7 @@ async function renderStudentHome() {
 function openExamStart(eid) {
   const e = (window._stuExams||[]).find(x => x.ExamID === eid);
   const st = window._stuInfo || S.session || {};
-  const html = '<div class="modal"><div class="modal-head"><div><h3>Konfirmasi Data Peserta (TKA 2026)</h3>'
+  const html = '<div class="modal"><div class="modal-head"><div><h3>Konfirmasi Data Peserta (TKA)</h3>'
     + '<p>Pastikan biodata dan mata pelajaran di bawah ini sudah benar</p></div><button class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div style="background:var(--blue-50);border:1.5px solid #bfdbfe;border-radius:12px;padding:15px;margin-bottom:15px">'
@@ -2381,7 +2381,7 @@ function enterExamRoom(data) {
   S.submitting = false;
 
   const p = data.participant || {};
-  $('erTitle').textContent = S.exam.ExamTitle || 'Ujian TKA 2026';
+  $('erTitle').textContent = S.exam.ExamTitle || 'Ujian TKA';
   $('erSub').textContent = (S.exam.SubjectName||'') + ' · ' + S.questions.length + ' Butir Soal';
   $('erStudent').textContent = (S.session.FullName||'') + ' · NIS ' + (S.session.NIS||'');
   $('erStudentTop').textContent = (S.session.FullName||'') + ' (' + (S.session.ClassName||'') + ' · ' + (S.session.Religion||'ISLAM') + ')';
