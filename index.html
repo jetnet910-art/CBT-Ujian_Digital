@@ -1479,7 +1479,8 @@ function previewSubjects() {
   rd.onload = e => {
     try {
       const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
       const mapped = rows.map(r => {
         const g = (...keys) => { for (const k of keys) { const f2 = Object.keys(r).find(x => x.toLowerCase().replace(/[^a-z]/g,'') === k); if (f2 && String(r[f2]).trim()) return String(r[f2]).trim(); } return ''; };
         return { SubjectCode: g('kode','code','kodemapel'), SubjectName: g('nama','mapel','namamapel','subject') };
@@ -3244,93 +3245,106 @@ async function renderStudentHome() {
     + '<p>Periksa kembali biodata, ruang ujian, dan agama Anda sebelum memulai mengerjakan soal.</p></div>'
     + '<div class="stu-id-card">'
     + '<div><span>NIS / Username</span><b>' + esc(st.NIS || '—') + '</b></div>'
-    + '<div><span>Kelas / Jurusan</span><b>' + esc(st.ClassName || '—') + (st.Major?' · '+esc(st.Major):'') + '</b></div>'
+    + '<div><span>Kelas / Jurusan</span><b>' + esc(st.ClassName || '—') + ' · ' + esc(st.Major || '—') + '</b></div>'
     + '<div><span>Agama</span><b>' + esc(st.Religion || 'ISLAM') + '</b></div>'
-    + '<div><span>Ruang & Kursi</span><b>' + esc(rm.RoomName || 'Belum diatur') + (rm.SeatNo?' ('+esc(rm.SeatNo)+')':'') + '</b></div>'
+    + '<div><span>Ruang / Kursi</span><b>' + esc(rm.RoomName || 'Belum diatur') + (rm.SeatNo ? ' / ' + esc(rm.SeatNo) : '') + '</b></div>'
     + '</div></div>';
 
-  h += '<h3 style="font-size:16px;font-weight:800;color:var(--navy-900);margin-bottom:12px">Daftar Ujian / Tes Aktif Anda</h3>';
+  h += '<h3 style="font-size:16px;font-weight:800;color:var(--navy-900);margin-bottom:12px">Daftar Ujian Tersedia</h3>';
 
   if (!exams.length) {
-    h += '<div class="card"><div class="empty"><div class="ic">📝</div><h4>Belum ada jadwal ujian aktif untuk Anda</h4>'
-      + '<p>Pastikan sesi & kelas/peserta Anda sudah diaktifkan oleh Proktor, atau hubungi pengawas ruang.</p></div></div>';
+    h += '<div class="card"><div class="empty"><div class="ic">📋</div><h4>Belum ada jadwal ujian aktif untuk Anda</h4>'
+      + '<p>Pastikan sesi ujian sudah diaktifkan oleh proktor dan kelas/akun Anda termasuk dalam daftar peserta sesi.</p></div></div>';
   } else {
     exams.forEach(e => {
-      const att = e.attempt;
-      const done = att && att.Status === 'SUBMITTED';
-      const prog = att && att.Status === 'IN_PROGRESS';
-      h += '<div class="exam-card"><div class="exam-ic">TKA</div><div class="exam-info">'
-        + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h4>' + esc(e.ExamTitle) + '</h4>'
-        + '<span class="badge blue">' + esc(e.SubjectName) + '</span>'
-        + (e.SessionName ? '<span class="badge gray">' + esc(e.SessionName) + '</span>' : '')
-        + (done ? '<span class="badge green">Selesai</span>' : prog ? '<span class="badge amber">Sedang Berjalan</span>' : '<span class="badge blue">Siap Dikerjakan</span>')
-        + '</div><div class="m">'
-        + '<span>⏱ Durasi: <b>' + (e.DurationMinutes||0) + ' menit</b></span>'
-        + '<span>📋 Jumlah Soal: <b>' + (e.QuestionCount||0) + ' soal</b></span>'
-        + (e.ExamDate ? '<span>📅 ' + fmtDate(e.ExamDate) + ' (' + fmtTime(e.StartTime) + '–' + fmtTime(e.EndTime) + ')</span>' : '')
-        + '</div></div><div>';
+      const done = e.attemptStatus === 'SUBMITTED';
+      const prog = e.attemptStatus === 'IN_PROGRESS';
+      const canRetake = e.canRetake === true;
+      h += '<div class="exam-card">'
+        + '<div class="exam-ic">TKA</div>'
+        + '<div class="exam-info"><h4>' + esc(e.ExamTitle) + '</h4>'
+        + '<div style="font-size:13px;color:var(--ink-2);font-weight:600">' + esc(e.SubjectName)
+        + (e.SessionName ? ' · <span style="color:var(--blue-600)">' + esc(e.SessionName) + ' (' + fmtTime(e.StartTime) + '–' + fmtTime(e.EndTime) + ')</span>' : '') + '</div>'
+        + '<div class="m"><span>📝 ' + (e.QuestionCount||0) + ' Soal</span><span>⏱ ' + (e.DurationMinutes||0) + ' Menit</span>'
+        + '<span>🎯 KKM ' + (e.KKM||75) + '</span>'
+        + (e.requireToken ? '<span class="badge amber">🔒 Token Rilis</span>' : '') + '</div></div>'
+        + '<div style="text-align:right">';
 
-      if (done) {
-        if (String(e.ShowScore).toUpperCase() === 'TRUE' && e.result) {
-          h += '<div style="text-align:right"><div style="font-size:11px;color:var(--ink-3)">Nilai Anda</div>'
-            + '<div style="font-size:24px;font-weight:800;color:var(--navy-900)">' + e.result.FinalGrade + '</div>'
-            + '<span class="badge ' + (e.result.IsPassed==='TUNTAS'?'green':'red') + '">' + esc(e.result.IsPassed) + '</span></div>';
-        } else {
-          h += '<span class="badge green">Sudah Dikumpulkan</span>';
+      if (done && !canRetake) {
+        h += '<span class="badge green" style="margin-bottom:8px;display:inline-flex">✓ Sudah Dikumpulkan</span>';
+        if (e.ShowScore === 'TRUE') {
+          h += '<div style="font-size:20px;font-weight:800;color:var(--navy-900)">Nilai: ' + (e.finalGrade ?? '—') + '</div>';
         }
+      } else if (prog) {
+        h += '<button type="button" class="btn btn-warning" onclick="openConfirmModal(\'' + e.ExamID + '\', true)">▶ Lanjutkan Ujian</button>';
+      } else if (e.isOpen) {
+        h += '<button type="button" class="btn btn-primary" onclick="openConfirmModal(\'' + e.ExamID + '\', false)">Mulai Ujian →</button>';
       } else {
-        h += '<button type="button" class="btn btn-primary" onclick="openConfirmModal(\'' + e.ExamID + '\')">'
-          + (prog ? 'Lanjutkan Ujian →' : 'Konfirmasi & Mulai →') + '</button>';
+        h += '<span class="badge gray">' + esc(e.closedReason || 'Belum dibuka') + '</span>';
       }
       h += '</div></div>';
     });
   }
+
   h += '</div>';
   $('mainArea').innerHTML = h;
-  window._stuExams = exams;
-  window._stuProfile = { student: st, roomInfo: rm };
 }
 
-function openConfirmModal(examId) {
-  const e = (window._stuExams||[]).find(x => x.ExamID === examId);
-  const st = window._stuProfile?.student || {};
-  const rm = window._stuProfile?.roomInfo || {};
-  const needToken = !!(e?.Token || e?.SessionToken);
-
+function openConfirmModal(examId, isResume) {
+  const st = S.session || {};
   const html = '<div class="modal"><div class="modal-head"><div><h3>Konfirmasi Data Peserta Ujian</h3>'
     + '<p>Periksa identitas & masukkan token rilis dari proktor</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
-    + '<div class="alert alert-info"><div><b>Mata Pelajaran:</b> ' + esc(e?.SubjectName||'') + ' (' + esc(e?.ExamTitle||'') + ')<br>'
-    + '<b>Waktu:</b> ' + (e?.DurationMinutes||0) + ' menit · <b>Agama Peserta:</b> ' + esc(st.Religion||'ISLAM') + '</div></div>'
-    + '<table style="width:100%;font-size:13px;margin-bottom:14px">'
-    + '<tr><td style="padding:4px 0;color:var(--ink-3);width:120px">Nama Peserta</td><td>: <b>' + esc(st.FullName||'') + '</b></td></tr>'
-    + '<tr><td style="padding:4px 0;color:var(--ink-3)">NIS / Kelas</td><td>: ' + esc(st.NIS||'') + ' · ' + esc(st.ClassName||'') + '</td></tr>'
-    + '<tr><td style="padding:4px 0;color:var(--ink-3)">Ruang / Kursi</td><td>: ' + esc(rm.RoomName||'—') + (rm.SeatNo?' ('+esc(rm.SeatNo)+')':'') + '</td></tr>'
+    + '<table style="width:100%;font-size:13px;background:#f8fafc;border-radius:10px;padding:10px;margin-bottom:16px">'
+    + '<tr><td style="padding:5px 8px;color:var(--ink-3);width:120px">Nama Peserta</td><td style="padding:5px 8px"><b>' + esc(st.FullName) + '</b></td></tr>'
+    + '<tr><td style="padding:5px 8px;color:var(--ink-3)">NIS / Username</td><td style="padding:5px 8px"><b>' + esc(st.NIS || st.Username) + '</b></td></tr>'
+    + '<tr><td style="padding:5px 8px;color:var(--ink-3)">Kelas / Jurusan</td><td style="padding:5px 8px">' + esc(st.ClassName || '—') + ' · ' + esc(st.Major || '—') + '</td></tr>'
+    + '<tr><td style="padding:5px 8px;color:var(--ink-3)">Agama</td><td style="padding:5px 8px"><span class="badge purple">' + esc(st.Religion || 'ISLAM') + '</span></td></tr>'
     + '</table>'
-    + (needToken
-      ? '<div class="field"><label>Token Rilis Ujian (Dari Proktor)</label>'
-        + '<input id="cfmToken" placeholder="Ketik token rilis (huruf kapital)" style="text-transform:uppercase;font-weight:800;letter-spacing:2px"></div>'
-      : '')
+    + (!isResume
+        ? '<div class="field"><label>Token Rilis Ujian (Tanyakan kepada Proktor)</label>'
+          + '<input id="tokInput" placeholder="Masukkan token jika diwajibkan" style="text-transform:uppercase;font-weight:800;letter-spacing:2px"></div>'
+        : '<div class="alert alert-info">Sesi ujian Anda sedang berjalan. Klik tombol di bawah untuk melanjutkan.</div>')
     + '<label style="display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--ink-2);cursor:pointer">'
-    + '<input type="checkbox" id="cfmAgree" checked style="margin-top:3px"> Saya menyatakan data di atas benar dan akan mengerjakan ujian dengan jujur.</label>'
+    + '<input type="checkbox" id="chkAgree" checked style="margin-top:3px"> Saya menyatakan data diri di atas benar dan akan mengerjakan ujian dengan jujur.</label>'
     + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Batal</button>'
-    + '<button type="button" class="btn btn-primary" id="btnStartExam" onclick="startExam(\'' + examId + '\')">Mulai Kerjakan Soal</button></div></div>';
+    + '<button type="button" class="btn btn-primary" id="btnStartNow" onclick="startExamNow(\'' + examId + '\')">Mulai Kerjakan Soal</button></div></div>';
   openModal(html);
 }
 
-async function startExam(examId) {
-  if (!$('cfmAgree').checked) { toast('Centang pernyataan kejujuran terlebih dahulu', 'err'); return; }
-  const tok = $('cfmToken') ? $('cfmToken').value.trim().toUpperCase() : '';
-  const btn = $('btnStartExam'); btn.disabled = true; btn.textContent = 'Menyiapkan soal…';
-  try {
-    const r = await api('startExamAttempt', { examId, token: tok });
-    if (!r.success) { toast(r.message || 'Tidak dapat memulai ujian', 'err'); btn.disabled = false; btn.textContent = 'Mulai Kerjakan Soal'; return; }
-    closeModal();
-    enterExamRoom(r);
-  } catch (err) {
-    toast(err.message, 'err');
+async function startExamNow(examId) {
+  if (!$('chkAgree').checked) { toast('Centang pernyataan konfirmasi terlebih dahulu', 'err'); return; }
+  const btn = $('btnStartNow'); btn.disabled = true; btn.textContent = 'Menyiapkan Soal…';
+  const tok = $('tokInput') ? $('tokInput').value.trim().toUpperCase() : '';
+  const r = await api('startOrResumeExam', { ExamID: examId, token: tok });
+  if (!r.success) {
+    toast(r.message || 'Tidak dapat memulai ujian', 'err');
     btn.disabled = false; btn.textContent = 'Mulai Kerjakan Soal';
+    return;
   }
+  closeModal();
+  S.exam = r.exam;
+  S.questions = r.questions || [];
+  S.answers = r.savedAnswers || {};
+  S.curQ = 0;
+  S.violations = r.violations || 0;
+  S.submitting = false;
+  S.deadline = Date.now() + (r.remainingSeconds || 60) * 1000;
+
+  $('erTitle').textContent = S.exam.ExamTitle;
+  $('erSub').textContent = S.exam.SubjectName + ' · ' + S.questions.length + ' Soal';
+  $('erStudent').textContent = (S.session.FullName||'') + ' (' + (S.session.NIS||'') + ' · ' + (S.session.ClassName||'') + ')';
+  if ($('erStudentTop')) $('erStudentTop').textContent = 'Peserta: ' + (S.session.FullName||'') + ' · ' + (S.session.ClassName||'');
+  $('examRoom').style.display = 'flex';
+
+  if ((S.settings.EXAMBRO_MODE || 'FALSE') !== 'TRUE') {
+    try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); } catch (e) {}
+  }
+
+  renderQuestion();
+  renderGrid();
+  startTimer();
+  attachAntiCheat();
 }
 
 function setQFont(px, btnId) {
@@ -3339,187 +3353,129 @@ function setQFont(px, btnId) {
   $(btnId)?.classList.add('active');
 }
 
-function enterExamRoom(data) {
-  S.exam = data.exam;
-  S.questions = data.questions || [];
-  S.answers = {};
-  (data.answers || []).forEach(a => {
-    let val = a.AnswerValue;
-    try { val = JSON.parse(val); } catch (e) {}
-    S.answers[a.QuestionID] = { answer: val, doubt: String(a.IsDoubt).toUpperCase() === 'TRUE' };
-  });
-  S.curQ = 0;
-  S.violations = Number(data.attempt?.Violations || 0);
-  S.submitting = false;
-  S.deadline = Date.now() + Number(data.remainingSeconds || 0) * 1000;
-
-  $('erTitle').textContent = S.exam.ExamTitle;
-  $('erSub').textContent = S.exam.SubjectName + ' · ' + S.questions.length + ' Soal';
-  $('erStudent').textContent = (S.session.FullName || '') + ' · ' + (S.session.ClassName || '');
-  $('erStudentTop').textContent = (S.session.FullName || '') + ' (' + (S.session.NIS || '') + ')';
-
-  $('examRoom').style.display = 'flex';
-  renderQuestion();
-  renderGrid();
-  startTimer();
-  startAutosave();
-  bindAntiCheat();
-}
-
 function renderQuestion() {
-  const qs = S.questions;
-  const area = $('erQArea');
-  if (!qs.length) {
-    area.innerHTML = '<div class="q-card"><div class="empty"><div class="ic">❓</div><h4>Belum ada soal tersedia untuk profil Anda</h4>'
-      + '<p>Hubungi proktor jika soal untuk mata pelajaran/agama Anda belum disusun.</p></div></div>';
+  const q = S.questions[S.curQ];
+  if (!q) {
+    $('erQArea').innerHTML = '<div class="q-card"><div class="empty"><h4>Belum ada soal untuk ujian ini</h4>'
+      + '<p>Hubungi proktor untuk menyusun soal pada paket ujian ini.</p></div></div>';
     return;
   }
-  const q = qs[S.curQ];
-  const ans = S.answers[q.QuestionID] || { answer: null, doubt: false };
-  const val = ans.answer;
+  const curAns = S.answers[q.QuestionID] || { answer: null, doubt: false };
+  const isPGK = q.QuestionType === 'PGK';
+  const isEssay = q.QuestionType === 'ESSAY';
+  const selArr = Array.isArray(curAns.answer) ? curAns.answer : (curAns.answer ? [curAns.answer] : []);
 
-  let body = '';
-  if (q.QuestionType === 'ESSAY') {
-    body = '<textarea class="essay-area" placeholder="Tulis jawaban uraian Anda di sini…" oninput="setEssay(\'' + q.QuestionID + '\',this.value)">' + esc(val||'') + '</textarea>';
-  } else if (q.QuestionType === 'PGK') {
-    const arr = Array.isArray(val) ? val : [];
-    body = '<div style="font-size:12.5px;color:var(--ink-3);margin-bottom:10px;font-weight:700">Pilihan Ganda Kompleks — boleh memilih lebih dari satu jawaban:</div>'
-      + (q.options||[]).map(o => {
-        const on = arr.includes(o.OptionLabel);
-        return '<div class="opt' + (on?' sel':'') + '" onclick="togglePGK(\'' + q.QuestionID + '\',\'' + esc(o.OptionLabel) + '\')">'
-          + '<div class="lbl" style="border-radius:6px">' + (on?'✓':esc(o.OptionLabel)) + '</div>'
-          + '<div class="txt">' + esc(o.OptionText) + (o.OptionImageURL?'<img src="'+esc(o.OptionImageURL)+'">':'') + '</div></div>';
-      }).join('');
-  } else {
-    body = (q.options||[]).map(o => {
-      const on = val === o.OptionLabel;
-      return '<div class="opt' + (on?' sel':'') + '" onclick="setPG(\'' + q.QuestionID + '\',\'' + esc(o.OptionLabel) + '\')">'
-        + '<div class="lbl">' + esc(o.OptionLabel) + '</div>'
-        + '<div class="txt">' + esc(o.OptionText) + (o.OptionImageURL?'<img src="'+esc(o.OptionImageURL)+'">':'') + '</div></div>';
-    }).join('');
+  let h = '<div class="q-card">'
+    + '<div class="q-top-meta"><div class="q-num">SOAL NOMOR ' + (S.curQ + 1) + ' dari ' + S.questions.length + '</div>'
+    + '<label style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;border:1.5px solid #fde68a;background:' + (curAns.doubt?'var(--amber-bg)':'#fffbeb') + ';color:#92400e;font-size:12px;font-weight:700;cursor:pointer">'
+    + '<input type="checkbox" ' + (curAns.doubt?'checked':'') + ' onchange="toggleDoubt(\'' + q.QuestionID + '\')"> Ragu-ragu</label></div>'
+    + '<div class="q-text">' + esc(q.QuestionText) + '</div>';
+
+  if (q.QuestionImageURL) {
+    h += '<div style="margin-bottom:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;text-align:center">'
+      + '<img src="' + esc(q.QuestionImageURL) + '" alt="gambar soal" style="max-height:260px;max-width:100%;border-radius:8px"></div>';
   }
 
-  area.innerHTML = '<div class="q-card"><div class="q-top-meta">'
-    + '<div class="q-num">SOAL NOMOR ' + (S.curQ + 1) + ' DARI ' + qs.length + '</div>'
-    + '<label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px;font-weight:700;color:#92400e;background:var(--amber-bg);padding:5px 12px;border-radius:8px;border:1px solid #fde68a">'
-    + '<input type="checkbox"' + (ans.doubt?' checked':'') + ' onchange="toggleDoubt(\'' + q.QuestionID + '\')"> Ragu-ragu</label></div>'
-    + '<div class="q-text">' + esc(q.QuestionText) + (q.QuestionImageURL?'<img src="'+esc(q.QuestionImageURL)+'">':'') + '</div>'
-    + body
-    + '<div class="q-nav">'
-    + '<button type="button" class="btn btn-ghost" onclick="goQ(' + (S.curQ-1) + ')"' + (S.curQ===0?' disabled':'') + '>← Soal Sebelumnya</button>'
-    + '<button type="button" class="btn btn-ghost" style="color:var(--red)" onclick="clearAns(\'' + q.QuestionID + '\')">Hapus Pilihan</button>'
-    + (S.curQ < qs.length - 1
-      ? '<button type="button" class="btn btn-primary" onclick="goQ(' + (S.curQ+1) + ')">Soal Berikutnya →</button>'
-      : '<button type="button" class="btn btn-success" onclick="confirmFinish()">✓ Selesai & Kumpulkan</button>')
+  if (isEssay) {
+    h += '<textarea class="essay-area" placeholder="Tulis jawaban uraian Anda di sini…" oninput="setEssay(\'' + q.QuestionID + '\', this.value)">' + esc(curAns.answer || '') + '</textarea>';
+  } else if (isPGK) {
+    h += '<div style="font-size:12px;color:var(--ink-3);margin-bottom:10px;font-weight:700">Pilih lebih dari satu jawaban yang benar:</div>';
+    (q.options||[]).forEach(o => {
+      const on = selArr.includes(o.OptionLabel);
+      h += '<div class="opt' + (on?' sel':'') + '" onclick="pickPGK(\'' + q.QuestionID + '\',\'' + esc(o.OptionLabel) + '\')">'
+        + '<div class="lbl" style="border-radius:6px">' + (on?'✓':esc(o.OptionLabel)) + '</div>'
+        + '<div class="txt">' + esc(o.OptionText) + (o.OptionImageURL ? '<img src="' + esc(o.OptionImageURL) + '" style="max-height:140px;margin-top:8px;border-radius:6px">' : '') + '</div></div>';
+    });
+  } else {
+    (q.options||[]).forEach(o => {
+      const on = curAns.answer === o.OptionLabel;
+      h += '<div class="opt' + (on?' sel':'') + '" onclick="pickPG(\'' + q.QuestionID + '\',\'' + esc(o.OptionLabel) + '\')">'
+        + '<div class="lbl">' + esc(o.OptionLabel) + '</div>'
+        + '<div class="txt">' + esc(o.OptionText) + (o.OptionImageURL ? '<img src="' + esc(o.OptionImageURL) + '" style="max-height:140px;margin-top:8px;border-radius:6px">' : '') + '</div></div>';
+    });
+  }
+
+  h += '<div class="q-nav">'
+    + '<button type="button" class="btn btn-ghost" onclick="goQ(' + (S.curQ - 1) + ')" ' + (S.curQ===0?'disabled':'') + '>← Soal Sebelumnya</button>'
+    + (S.curQ < S.questions.length - 1
+        ? '<button type="button" class="btn btn-primary" onclick="goQ(' + (S.curQ + 1) + ')">Soal Berikutnya →</button>'
+        : '<button type="button" class="btn btn-success" onclick="confirmFinish()">✓ Selesai & Kumpulkan</button>')
     + '</div></div>';
+
+  $('erQArea').innerHTML = h;
+  $('erQArea').scrollTop = 0;
 }
 
-function hasAnswered(qid) {
-  const v = S.answers[qid]?.answer;
-  if (v == null) return false;
-  if (Array.isArray(v)) return v.length > 0;
-  return String(v).trim() !== '';
+function hasAns(a) {
+  if (!a || a.answer == null) return false;
+  if (Array.isArray(a.answer)) return a.answer.length > 0;
+  return String(a.answer).trim() !== '';
 }
 
 function renderGrid() {
-  const qs = S.questions;
-  let doneCnt = 0;
-  $('erGrid').innerHTML = qs.map((q, i) => {
-    const a = S.answers[q.QuestionID] || {};
-    const ok = hasAnswered(q.QuestionID);
-    if (ok) doneCnt++;
+  let h = '', done = 0;
+  S.questions.forEach((q, i) => {
+    const a = S.answers[q.QuestionID];
+    const ok = hasAns(a);
+    if (ok) done++;
     const cls = ['q-dot'];
-    if (a.doubt) cls.push('doubt');
+    if (a?.doubt) cls.push('doubt');
     else if (ok) cls.push('done');
     if (i === S.curQ) cls.push('cur');
-    return '<button type="button" class="' + cls.join(' ') + '" onclick="goQ(' + i + ')">' + (i+1) + '</button>';
-  }).join('');
-  const pct = qs.length ? Math.round(doneCnt / qs.length * 100) : 0;
+    h += '<button type="button" class="' + cls.join(' ') + '" onclick="goQ(' + i + ')">' + (i + 1) + '</button>';
+  });
+  $('erGrid').innerHTML = h;
+  const pct = S.questions.length ? Math.round(done / S.questions.length * 100) : 0;
   $('erProg').style.width = pct + '%';
-  $('erProgTxt').textContent = doneCnt + ' dari ' + qs.length + ' soal terjawab (' + pct + '%)';
+  $('erProgTxt').textContent = done + ' dari ' + S.questions.length + ' soal terjawab (' + pct + '%)';
 }
 
-function goQ(i) {
-  if (i < 0 || i >= S.questions.length) return;
-  S.curQ = i;
+function goQ(idx) {
+  if (idx < 0 || idx >= S.questions.length) return;
+  S.curQ = idx;
   renderQuestion();
   renderGrid();
 }
 
-function markDirty(qid) {
-  renderGrid();
-  $('erSaveState').textContent = 'Menyimpan…';
-  queueSave(qid);
+function pickPG(qid, lbl) {
+  const prev = S.answers[qid] || {};
+  S.answers[qid] = { answer: prev.answer === lbl ? null : lbl, doubt: !!prev.doubt };
+  renderQuestion(); renderGrid(); queueSave(qid);
 }
 
-function setPG(qid, lbl) {
-  const cur = S.answers[qid] || { answer: null, doubt: false };
-  cur.answer = cur.answer === lbl ? null : lbl;
-  S.answers[qid] = cur;
-  renderQuestion();
-  markDirty(qid);
-}
-
-function togglePGK(qid, lbl) {
-  const cur = S.answers[qid] || { answer: [], doubt: false };
-  const arr = Array.isArray(cur.answer) ? [...cur.answer] : [];
+function pickPGK(qid, lbl) {
+  const prev = S.answers[qid] || {};
+  let arr = Array.isArray(prev.answer) ? prev.answer.slice() : [];
   const idx = arr.indexOf(lbl);
   if (idx >= 0) arr.splice(idx, 1); else arr.push(lbl);
-  cur.answer = arr;
-  S.answers[qid] = cur;
-  renderQuestion();
-  markDirty(qid);
+  S.answers[qid] = { answer: arr.length ? arr : null, doubt: !!prev.doubt };
+  renderQuestion(); renderGrid(); queueSave(qid);
 }
 
-function setEssay(qid, txt) {
-  const cur = S.answers[qid] || { answer: '', doubt: false };
-  cur.answer = txt;
-  S.answers[qid] = cur;
-  markDirty(qid);
+function setEssay(qid, val) {
+  const prev = S.answers[qid] || {};
+  S.answers[qid] = { answer: val, doubt: !!prev.doubt };
+  renderGrid(); queueSave(qid);
 }
 
 function toggleDoubt(qid) {
-  const cur = S.answers[qid] || { answer: null, doubt: false };
-  cur.doubt = !cur.doubt;
-  S.answers[qid] = cur;
-  markDirty(qid);
+  const prev = S.answers[qid] || { answer: null, doubt: false };
+  S.answers[qid] = { answer: prev.answer, doubt: !prev.doubt };
+  renderGrid(); queueSave(qid);
 }
 
-function clearAns(qid) {
-  const cur = S.answers[qid] || { answer: null, doubt: false };
-  cur.answer = null;
-  S.answers[qid] = cur;
-  renderQuestion();
-  markDirty(qid);
-}
-
-let _pendingQids = new Set();
 function queueSave(qid) {
-  if (qid) _pendingQids.add(qid);
+  $('erSaveState').textContent = '⏳ Menyimpan jawaban…';
   clearTimeout(S.saveTimer);
-  S.saveTimer = setTimeout(flushAnswers, 600);
-}
-
-async function flushAnswers() {
-  if (!_pendingQids.size || !S.exam || S.submitting) return;
-  const qids = Array.from(_pendingQids);
-  _pendingQids.clear();
-  const items = qids.map(qid => {
-    const a = S.answers[qid] || {};
-    return { questionId: qid, answer: a.answer ?? '', isDoubt: !!a.doubt };
-  });
-  try {
-    await api('saveAnswerBatch', { examId: S.exam.ExamID, answers: items });
-    if ($('erSaveState')) $('erSaveState').textContent = '✓ Tersimpan ' + new Date().toLocaleTimeString('id-ID', {hour12:false});
-  } catch (e) {
-    qids.forEach(x => _pendingQids.add(x));
-    if ($('erSaveState')) $('erSaveState').textContent = '⚠ Gagal simpan, mencoba lagi…';
-  }
-}
-
-function startAutosave() {
-  if (S.saveTimer) clearInterval(S.saveTimer);
-  setInterval(() => { if (S.exam && !S.submitting && _pendingQids.size) flushAnswers(); }, 15000);
+  S.saveTimer = setTimeout(async () => {
+    try {
+      const a = S.answers[qid] || { answer: null, doubt: false };
+      await api('saveStudentAnswer', { ExamID: S.exam.ExamID, QuestionID: qid, answer: a.answer, doubt: a.doubt });
+      $('erSaveState').textContent = '✓ Tersimpan ' + new Date().toLocaleTimeString('id-ID');
+    } catch (e) {
+      $('erSaveState').textContent = '⚠ Gangguan jaringan — mencoba lagi';
+    }
+  }, 350);
 }
 
 function startTimer() {
@@ -3527,13 +3483,14 @@ function startTimer() {
   const tick = () => {
     const rem = Math.max(0, Math.floor((S.deadline - Date.now()) / 1000));
     $('erTime').textContent = hms(rem);
-    const box = $('erTimer');
-    box.classList.remove('warn', 'danger');
-    if (rem <= 60) box.classList.add('danger');
-    else if (rem <= 300) box.classList.add('warn');
+    const tb = $('erTimer');
+    tb.classList.remove('warn', 'danger');
+    if (rem <= 60) tb.classList.add('danger');
+    else if (rem <= 300) tb.classList.add('warn');
     if (rem <= 0) {
       stopTimer();
-      submitExam(false);
+      toast('Waktu ujian telah habis! Jawaban dikumpulkan otomatis.', 'err');
+      submitExamNow(true);
     }
   };
   tick();
@@ -3541,72 +3498,338 @@ function startTimer() {
 }
 function stopTimer() { if (S.timerId) { clearInterval(S.timerId); S.timerId = null; } }
 
+function onVisChange() {
+  if ((S.settings.EXAMBRO_MODE || 'FALSE') === 'TRUE') return;
+  if ($('examRoom').style.display !== 'flex' || S.submitting) return;
+  if (document.hidden) {
+    S.violations++;
+    api('logCheatViolation', { ExamID: S.exam.ExamID }).catch(()=>{});
+    const maxV = parseInt(S.exam.MaxCheatViolations) || 0;
+    if (maxV > 0 && S.violations >= maxV) {
+      toast('Batas pelanggaran pindah tab tercapai (' + S.violations + 'x). Ujian dikumpulkan otomatis.', 'err');
+      submitExamNow(true);
+    } else {
+      toast('Peringatan: Jangan meninggalkan halaman ujian! (' + S.violations + (maxV?'/'+maxV:'') + ')', 'err');
+    }
+  }
+}
+function attachAntiCheat() { document.removeEventListener('visibilitychange', onVisChange); document.addEventListener('visibilitychange', onVisChange); }
+function detachAntiCheat() { document.removeEventListener('visibilitychange', onVisChange); }
+
 function confirmFinish() {
-  const total = S.questions.length;
-  const ansCnt = S.questions.filter(q => hasAnswered(q.QuestionID)).length;
-  const doubtCnt = S.questions.filter(q => S.answers[q.QuestionID]?.doubt).length;
+  const answered = S.questions.filter(q => hasAns(S.answers[q.QuestionID])).length;
+  const blank = S.questions.length - answered;
+  const doubt = S.questions.filter(q => S.answers[q.QuestionID]?.doubt).length;
   const html = '<div class="modal"><div class="modal-head"><div><h3>Kumpulkan Jawaban Ujian?</h3>'
-    + '<p>Pastikan seluruh soal sudah diperiksa kembali</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
+    + '<p>Setelah dikumpulkan, jawaban tidak dapat diubah lagi</p></div><button type="button" class="x-btn" onclick="closeModal()">×</button></div>'
     + '<div class="modal-body">'
     + '<div class="grid g3" style="margin-bottom:14px">'
-    + statCard('Terjawab', ansCnt + '/' + total, '')
-    + statCard('Belum Dijawab', total - ansCnt, '')
-    + statCard('Ragu-ragu', doubtCnt, '')
+    + statCard('Terjawab', answered, 'dari ' + S.questions.length + ' soal')
+    + statCard('Kosong', blank, 'belum dijawab')
+    + statCard('Ragu-ragu', doubt, 'ditandai')
     + '</div>'
-    + (total - ansCnt > 0 ? '<div class="alert alert-warn">Masih ada <b>' + (total - ansCnt) + ' soal</b> yang belum terjawab.</div>' : '')
-    + '<p style="font-size:13px;color:var(--ink-2)">Setelah dikumpulkan, jawaban tidak dapat diubah lagi.</p>'
+    + (blank > 0 ? '<div class="alert alert-warn">Masih ada <b>' + blank + ' soal kosong</b>. Yakin ingin mengumpulkan sekarang?</div>' : '')
     + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Periksa Kembali</button>'
-    + '<button type="button" class="btn btn-success" onclick="closeModal();submitExam(false)">Ya, Kumpulkan Sekarang</button></div></div>';
+    + '<button type="button" class="btn btn-success" id="btnFinishYes" onclick="submitExamNow(false)">Ya, Kumpulkan Sekarang</button></div></div>';
   openModal(html);
 }
 
-async function submitExam(isForce) {
-  if (S.submitting || !S.exam) return;
+async function submitExamNow(auto) {
+  if (S.submitting) return;
   S.submitting = true;
-  stopTimer();
-  unbindAntiCheat();
-  await flushAnswers();
+  stopTimer(); detachAntiCheat();
+  const btn = $('btnFinishYes'); if (btn) { btn.disabled = true; btn.textContent = 'Mengumpulkan…'; }
   try {
-    const r = await api('submitExamAttempt', { examId: S.exam.ExamID, isForce: !!isForce });
+    const r = await api('submitExamAttempt', { ExamID: S.exam.ExamID, autoSubmit: !!auto });
+    closeModal();
     $('examRoom').style.display = 'none';
-    S.exam = null;
-    toast(r.message || 'Ujian berhasil dikumpulkan', 'ok');
-    await renderStudentHome();
+    try { if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); } catch (e) {}
+
+    if (r.success) {
+      const showScore = S.exam.ShowScore === 'TRUE';
+      const doneHtml = '<div class="modal"><div class="modal-head"><div><h3>Ujian Selesai</h3>'
+        + '<p>Jawaban Anda telah berhasil direkam di server</p></div></div>'
+        + '<div class="modal-body" style="text-align:center;padding:24px">'
+        + '<div style="width:58px;height:58px;border-radius:50%;background:var(--green-bg);color:var(--green);display:grid;place-items:center;font-size:26px;margin:0 auto 14px">✓</div>'
+        + '<h4 style="font-size:17px;font-weight:800;margin-bottom:6px">' + esc(S.exam.ExamTitle) + '</h4>'
+        + (showScore
+            ? '<div style="font-size:36px;font-weight:800;color:var(--navy-900);margin:12px 0">' + (r.finalGrade ?? 0) + '</div>'
+              + '<div style="font-size:13px;color:var(--ink-3)">Benar: <b>' + (r.correctCount||0) + '</b> · Salah: <b>' + (r.wrongCount||0) + '</b> · Kosong: <b>' + (r.unansweredCount||0) + '</b></div>'
+            : '<p style="font-size:13px;color:var(--ink-3)">Nilai akan diumumkan oleh guru/proktor setelah proses penilaian selesai.</p>')
+        + '</div><div class="modal-foot"><button type="button" class="btn btn-primary btn-block" onclick="closeModal();renderStudentHome()">Kembali ke Beranda Ujian</button></div></div>';
+      openModal(doneHtml, { locked: true });
+    } else {
+      toast(r.message || 'Gagal mengumpulkan ujian', 'err');
+      await renderStudentHome();
+    }
   } catch (err) {
+    toast('Gagal mengirim jawaban: ' + err.message, 'err');
     S.submitting = false;
-    toast('Gagal mengumpulkan: ' + err.message, 'err');
   }
 }
 
-let _cheatHandler = null;
-function bindAntiCheat() {
-  unbindAntiCheat();
-  if ((S.settings.EXAMBRO_MODE || 'FALSE') === 'TRUE') return;
-  const maxV = Number(S.exam?.MaxCheatViolations || 0);
-  if (!maxV) return;
-  _cheatHandler = async () => {
-    if (!S.exam || S.submitting || document.hidden === false) return;
-    try {
-      const r = await api('recordCheatViolation', { examId: S.exam.ExamID, reason: 'Berpindah tab / keluar jendela ujian' });
-      S.violations = r.violations || (S.violations + 1);
-      if (r.autoSubmitted) {
-        toast('Batas pelanggaran tercapai. Ujian dikumpulkan otomatis.', 'err');
-        submitExam(true);
-      } else {
-        toast('Peringatan! Terdeteksi keluar dari halaman ujian (' + S.violations + '/' + maxV + ')', 'err');
-      }
-    } catch (e) {}
-  };
-  document.addEventListener('visibilitychange', _cheatHandler);
-}
-function unbindAntiCheat() {
-  if (_cheatHandler) { document.removeEventListener('visibilitychange', _cheatHandler); _cheatHandler = null; }
-}
-
-window.addEventListener('DOMContentLoaded', () => {
-  switchLoginTab('SISWA');
-  tryRestore();
-});
+tryRestore();
 </script>
 </body>
+
+<!--
+-- ============================================================================
+-- CBT TKA / ANBK SUPABASE SCHEMA + RPC ENGINE (VERSI LENGKAP & BERSIH)
+-- ============================================================================
+create extension if not exists pgcrypto;
+
+create table if not exists public.settings (
+  key text primary key,
+  value text not null default ''
+);
+
+create table if not exists public.classes (
+  class_id text primary key,
+  class_name text not null,
+  grade_level text not null default '',
+  major text not null default ''
+);
+
+create table if not exists public.subjects (
+  subject_id text primary key,
+  subject_code text not null default '',
+  subject_name text not null
+);
+
+create table if not exists public.students (
+  student_id text primary key,
+  nis text not null unique,
+  full_name text not null,
+  class_id text not null default '',
+  class_name text not null default '',
+  major text not null default '',
+  religion text not null default 'ISLAM',
+  username text not null unique,
+  password_hash text not null,
+  plain_password text not null default '',
+  is_active text not null default 'TRUE',
+  active_token text not null default '',
+  last_login text not null default ''
+);
+
+alter table public.students add column if not exists plain_password text not null default '';
+
+create table if not exists public.teachers (
+  teacher_id text primary key,
+  nip text not null default '',
+  full_name text not null,
+  username text not null default '',
+  phone text not null default '',
+  subject_ids text not null default '',
+  is_supervisor text not null default 'FALSE',
+  role_type text not null default 'GURU'
+);
+
+alter table public.teachers add column if not exists role_type text not null default 'GURU';
+
+create table if not exists public.admin_users (
+  admin_id text primary key,
+  username text not null unique,
+  password_hash text not null,
+  full_name text not null,
+  role text not null default 'ADMIN',
+  is_admin text not null default 'TRUE',
+  active_token text not null default ''
+);
+
+create table if not exists public.exam_sessions (
+  session_id text primary key,
+  session_name text not null,
+  exam_date text not null default '',
+  start_time text not null default '07:30',
+  end_time text not null default '09:30',
+  mode text not null default 'SESI',
+  duration_minutes int not null default 90,
+  token text not null default '',
+  subject_ids text not null default '',
+  status text not null default 'Aktif',
+  note text not null default ''
+);
+
+create table if not exists public.session_scopes (
+  scope_id text primary key,
+  session_id text not null references public.exam_sessions(session_id) on delete cascade,
+  scope_type text not null,
+  ref_id text not null,
+  ref_name text not null default ''
+);
+
+create table if not exists public.question_banks (
+  bank_id text primary key,
+  bank_title text not null,
+  subject_id text not null default '',
+  subject_name text not null default '',
+  religion text not null default 'UMUM',
+  class_level text not null default '',
+  topic text not null default '',
+  created_by text not null default ''
+);
+
+create table if not exists public.questions (
+  question_id text primary key,
+  bank_id text not null references public.question_banks(bank_id) on delete cascade,
+  question_type text not null default 'PG',
+  question_text text not null,
+  question_image_url text not null default '',
+  religion text not null default 'UMUM',
+  weight numeric not null default 1,
+  answer_key_json text not null default '""',
+  discussion text not null default ''
+);
+
+create table if not exists public.question_options (
+  option_id text primary key,
+  question_id text not null references public.questions(question_id) on delete cascade,
+  option_label text not null,
+  option_text text not null,
+  option_image_url text not null default '',
+  is_correct text not null default 'FALSE'
+);
+
+create table if not exists public.exams (
+  exam_id text primary key,
+  exam_title text not null,
+  subject_id text not null default '',
+  subject_name text not null default '',
+  session_id text not null default '',
+  bank_id text not null default '',
+  question_count int not null default 25,
+  duration_minutes int not null default 90,
+  kkm numeric not null default 75,
+  randomize_questions text not null default 'TRUE',
+  randomize_options text not null default 'TRUE',
+  max_cheat_violations int not null default 3,
+  token text not null default '',
+  show_score text not null default 'TRUE',
+  status text not null default 'Aktif'
+);
+
+create table if not exists public.exam_assignments (
+  assignment_id text primary key,
+  exam_id text not null references public.exams(exam_id) on delete cascade,
+  student_id text not null references public.students(student_id) on delete cascade,
+  religion text not null default 'ISLAM',
+  question_order_json text not null default '[]',
+  option_order_json text not null default '{}',
+  unique (exam_id, student_id)
+);
+
+create table if not exists public.exam_participants (
+  participant_id text primary key,
+  exam_id text not null references public.exams(exam_id) on delete cascade,
+  student_id text not null references public.students(student_id) on delete cascade,
+  start_time timestamptz not null default now(),
+  deadline_time timestamptz not null,
+  submit_time timestamptz,
+  status text not null default 'IN_PROGRESS',
+  violations int not null default 0,
+  force_submitted text not null default 'FALSE',
+  unique (exam_id, student_id)
+);
+
+create table if not exists public.exam_answers (
+  answer_id text primary key,
+  participant_id text not null references public.exam_participants(participant_id) on delete cascade,
+  question_id text not null,
+  answer_json text not null default 'null',
+  is_doubt boolean not null default false,
+  updated_at timestamptz not null default now(),
+  unique (participant_id, question_id)
+);
+
+create table if not exists public.exam_results (
+  result_id text primary key,
+  exam_id text not null references public.exams(exam_id) on delete cascade,
+  student_id text not null references public.students(student_id) on delete cascade,
+  nis text not null default '',
+  student_name text not null default '',
+  class_name text not null default '',
+  correct_count int not null default 0,
+  wrong_count int not null default 0,
+  unanswered_count int not null default 0,
+  final_grade numeric not null default 0,
+  is_passed text not null default 'BELUM TUNTAS',
+  submit_time timestamptz not null default now(),
+  unique (exam_id, student_id)
+);
+
+create table if not exists public.rooms (
+  room_id text primary key,
+  room_name text not null,
+  location text not null default '',
+  capacity int not null default 30,
+  cols int not null default 5,
+  note text not null default ''
+);
+
+create table if not exists public.room_members (
+  member_id text primary key,
+  room_id text not null references public.rooms(room_id) on delete cascade,
+  student_id text not null references public.students(student_id) on delete cascade,
+  seat_no text not null default '',
+  row_no int not null default 1,
+  col_no int not null default 1,
+  unique (room_id, student_id)
+);
+
+create table if not exists public.room_supervisors (
+  id text primary key,
+  room_id text not null references public.rooms(room_id) on delete cascade,
+  teacher_id text not null references public.teachers(teacher_id) on delete cascade,
+  unique (room_id, teacher_id)
+);
+
+create table if not exists public.backups (
+  backup_id text primary key,
+  backup_name text not null,
+  created_at timestamptz not null default now(),
+  created_by text not null default 'admin',
+  payload_json jsonb not null
+);
+
+insert into public.settings (key, value) values
+  ('SCHOOL_NAME', 'SMA NEGERI 1 NUSANTARA'),
+  ('SCHOOL_ADDRESS', 'Jl. Pendidikan No. 1'),
+  ('SCHOOL_CITY', 'Kota Nusantara'),
+  ('PRINCIPAL_NAME', 'Drs. H. Ahmad Fauzi, M.Pd.'),
+  ('PRINCIPAL_NIP', '196805121994031005'),
+  ('ACADEMIC_YEAR', '2026/2027'),
+  ('SEMESTER', 'Ganjil'),
+  ('EXAM_TITLE', 'TES KEMAMPUAN AKADEMIK (TKA)'),
+  ('EXAM_SUBTITLE', 'Asesmen & Ujian Berbasis Komputer'),
+  ('TIMEZONE', 'WIB'),
+  ('EXAMBRO_MODE', 'FALSE'),
+  ('AUTO_ROTATE_TOKEN', 'TRUE')
+on conflict (key) do nothing;
+
+insert into public.admin_users (admin_id, username, password_hash, full_name, role, is_admin)
+values ('ADM-001', 'admin', crypt('admin123', gen_salt('bf')), 'Administrator Proktor', 'ADMIN', 'TRUE')
+on conflict (username) do nothing;
+
+alter table public.settings enable row level security;
+alter table public.classes enable row level security;
+alter table public.subjects enable row level security;
+alter table public.students enable row level security;
+alter table public.teachers enable row level security;
+alter table public.admin_users enable row level security;
+alter table public.exam_sessions enable row level security;
+alter table public.session_scopes enable row level security;
+alter table public.question_banks enable row level security;
+alter table public.questions enable row level security;
+alter table public.question_options enable row level security;
+alter table public.exams enable row level security;
+alter table public.exam_assignments enable row level security;
+alter table public.exam_participants enable row level security;
+alter table public.exam_answers enable row level security;
+alter table public.exam_results enable row level security;
+alter table public.rooms enable row level security;
+alter table public.room_members enable row level security;
+alter table public.room_supervisors enable row level security;
+alter table public.backups enable row level security;
+-->
 </html>
